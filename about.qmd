@@ -2,6 +2,6 @@
 title: ""
 ---
 
-# 👋 Welcome to the IRB Workshop 2025 Website
+# 👋 Welcome to the IRB Workshop Website
 
-This website hosts the material for the **IRB Workshop 2025**. You'll find R code examples, tasks, and explanations for each session.
+This website hosts the material for the **IRB Workshop**. You'll find R code examples, tasks, and explanations for each session.

@@ -1,7 +1,7 @@
 ---
 title: "Project tasks : Obesity microbiome"
 author: 
-  - name: "dr.sc. Paula Štancl"
+  - name: "dr.sc. Paula Breyer"
     affiliation: "Kuzman Consulting d.o.o"
   - name: "dr.sc. Andrea Gelemanović"
     affiliation: "MedILS, UNIST"
