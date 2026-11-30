@@ -274,7 +274,7 @@ Select all rows in **iris_dt** with Sepal.Width equal to **3.0**, but show only 
 +================================+================================+===========================+
 | Calculate sum                  | `sum(df$id)`                   | `df[, sum(id)]`           |
 +--------------------------------+--------------------------------+---------------------------+
-| Calculate sum by group         | `by(df$id,` `df$group,` `sum)` | `df[, sum(id), by=group]` |
+| Calculate sum by group         | `tapply(df$id, df$group, sum)` | `df[, sum(id), by=group]` |
 +--------------------------------+--------------------------------+---------------------------+
 | Calling column out as a vector | `df$id`                        | `df[, id]`                |
 +--------------------------------+--------------------------------+---------------------------+
