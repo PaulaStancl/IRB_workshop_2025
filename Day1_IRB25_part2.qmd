@@ -620,6 +620,40 @@ end   <- c(5, 20, 200)
 mapply(function(s, e) mean(s:e), start, end)
 ```
 
+What happened here?
+
+-   `function(s, e) mean(s:e)` is a small function with **two** arguments: it builds the sequence from `s` to `e` and returns its mean.
+-   `start` feeds the first argument (`s`), and `end` feeds the second argument (`e`).
+-   `mapply()` goes through both vectors **pair by pair**, using elements at the same position:
+
+| Round | `s` (from `start`) | `e` (from `end`) | What the function does | Result |
+|-------|--------------------|------------------|-------------------------------------------|--------|
+| 1 | 1 | 5 | `mean(1:5)` = mean of 1, 2, 3, 4, 5 | **3** |
+| 2 | 10 | 20 | `mean(10:20)` = mean of 10, 11, ..., 20 | **15** |
+| 3 | 100 | 200 | `mean(100:200)` = mean of 100, 101, ..., 200 | **150** |
+
+At the end, `mapply()` collects the three results into one vector: `3 15 150`.
+
+::: callout-note
+## "In parallel" means pair by pair
+
+`mapply()` does **not** try every combination (1 with 5, 1 with 20, ...). It only pairs the 1st element with the 1st, the 2nd with the 2nd, and so on.
+
+The same thing written as a `for` loop:
+
+```{r}
+result <- numeric(length(start))
+
+for (i in seq_along(start)) {
+  result[i] <- mean(start[i]:end[i])
+}
+
+result
+```
+
+`sapply()` goes through **one** vector, so the function gets one input at a time. `mapply()` is used when each step needs **two or more inputs**.
+:::
+
 ## Which one should I use?
 
 | Function | Input | Goes through | Output |
@@ -629,36 +663,3 @@ mapply(function(s, e) mean(s:e), start, end)
 | `sapply()` | list, vector | each element | vector when possible |
 | `tapply()` | vector + vector of groups | each group | vector |
 | `mapply()` | two or more vectors | elements in parallel | vector or list |
-
-##### Task : Practice the apply family
-
-Use the `expr` matrix from above:
-
-1.  Calculate the **lowest** expression of each gene using `apply()`.
-2.  Calculate the **median** of each sample using `apply()`.
-3.  For each gene, calculate the difference between the **mean of the treated samples** (columns 3 and 4) and the **mean of the control samples** (columns 1 and 2). Write your own function inside `apply()`.
-4.  The `for` loop below finds the highest cell count of each treatment in the `cell_counts` list. Rewrite it using `sapply()`.
-
-```{r}
-#| eval: false
-treatment_max <- numeric(length(cell_counts))
-
-for (i in seq_along(cell_counts)) {
-  treatment_max[i] <- max(cell_counts[[i]])
-}
-
-names(treatment_max) <- names(cell_counts)
-treatment_max
-```
-
-```{r}
-# Write the solution here
-# TODO 1: lowest expression of each gene
-
-# TODO 2: median of each sample
-
-# TODO 3: mean(treated) - mean(control) for each gene
-
-# TODO 4: rewrite the for loop with sapply()
-
-```

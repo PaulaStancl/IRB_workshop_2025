@@ -5444,10 +5444,7 @@ window.onload = function() {
   <li><a href="#lapply-and-sapply-lists-and-vectors" id="toc-lapply-and-sapply-lists-and-vectors" class="nav-link" data-scroll-target="#lapply-and-sapply-lists-and-vectors"><code>lapply()</code> and <code>sapply()</code> – lists and vectors</a></li>
   <li><a href="#tapply-apply-by-groups" id="toc-tapply-apply-by-groups" class="nav-link" data-scroll-target="#tapply-apply-by-groups"><code>tapply()</code> – apply by groups</a></li>
   <li><a href="#mapply-several-inputs-at-the-same-time" id="toc-mapply-several-inputs-at-the-same-time" class="nav-link" data-scroll-target="#mapply-several-inputs-at-the-same-time"><code>mapply()</code> – several inputs at the same time</a></li>
-  <li><a href="#which-one-should-i-use" id="toc-which-one-should-i-use" class="nav-link" data-scroll-target="#which-one-should-i-use">Which one should I use?</a>
-  <ul>
-  <li><a href="#task-practice-the-apply-family" id="toc-task-practice-the-apply-family" class="nav-link" data-scroll-target="#task-practice-the-apply-family">Task : Practice the apply family</a></li>
-  </ul></li>
+  <li><a href="#which-one-should-i-use" id="toc-which-one-should-i-use" class="nav-link" data-scroll-target="#which-one-should-i-use">Which one should I use?</a></li>
   </ul></li>
   </ul>
 </nav>
@@ -6255,6 +6252,81 @@ $drugB
 <pre><code>[1]   3  15 150</code></pre>
 </div>
 </div>
+<p>What happened here?</p>
+<ul>
+<li><code>function(s, e) mean(s:e)</code> is a small function with <strong>two</strong> arguments: it builds the sequence from <code>s</code> to <code>e</code> and returns its mean.</li>
+<li><code>start</code> feeds the first argument (<code>s</code>), and <code>end</code> feeds the second argument (<code>e</code>).</li>
+<li><code>mapply()</code> goes through both vectors <strong>pair by pair</strong>, using elements at the same position:</li>
+</ul>
+<table class="caption-top table">
+<colgroup>
+<col style="width: 7%">
+<col style="width: 20%">
+<col style="width: 18%">
+<col style="width: 44%">
+<col style="width: 8%">
+</colgroup>
+<thead>
+<tr class="header">
+<th>Round</th>
+<th><code>s</code> (from <code>start</code>)</th>
+<th><code>e</code> (from <code>end</code>)</th>
+<th>What the function does</th>
+<th>Result</th>
+</tr>
+</thead>
+<tbody>
+<tr class="odd">
+<td>1</td>
+<td>1</td>
+<td>5</td>
+<td><code>mean(1:5)</code> = mean of 1, 2, 3, 4, 5</td>
+<td><strong>3</strong></td>
+</tr>
+<tr class="even">
+<td>2</td>
+<td>10</td>
+<td>20</td>
+<td><code>mean(10:20)</code> = mean of 10, 11, …, 20</td>
+<td><strong>15</strong></td>
+</tr>
+<tr class="odd">
+<td>3</td>
+<td>100</td>
+<td>200</td>
+<td><code>mean(100:200)</code> = mean of 100, 101, …, 200</td>
+<td><strong>150</strong></td>
+</tr>
+</tbody>
+</table>
+<p>At the end, <code>mapply()</code> collects the three results into one vector: <code>3 15 150</code>.</p>
+<div class="callout callout-style-default callout-note callout-titled">
+<div class="callout-header d-flex align-content-center">
+<div class="callout-icon-container">
+<i class="callout-icon"></i>
+</div>
+<div class="callout-title-container flex-fill">
+<span class="screen-reader-only">Note</span>“In parallel” means pair by pair
+</div>
+</div>
+<div class="callout-body-container callout-body">
+<p><code>mapply()</code> does <strong>not</strong> try every combination (1 with 5, 1 with 20, …). It only pairs the 1st element with the 1st, the 2nd with the 2nd, and so on.</p>
+<p>The same thing written as a <code>for</code> loop:</p>
+<div class="cell">
+<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb67"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">numeric</span>(<span class="fu">length</span>(start))</span>
+<span id="cb67-2"><a href="#cb67-2" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb67-3"><a href="#cb67-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">seq_along</span>(start)) {</span>
+<span id="cb67-4"><a href="#cb67-4" aria-hidden="true" tabindex="-1"></a>  result[i] <span class="ot">&lt;-</span> <span class="fu">mean</span>(start[i]<span class="sc">:</span>end[i])</span>
+<span id="cb67-5"><a href="#cb67-5" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb67-6"><a href="#cb67-6" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb67-7"><a href="#cb67-7" aria-hidden="true" tabindex="-1"></a>result</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
+<div class="cell-output cell-output-stdout">
+<pre><code>[1]   3  15 150</code></pre>
+</div>
+</div>
+<p><code>sapply()</code> goes through <strong>one</strong> vector, so the function gets one input at a time. <code>mapply()</code> is used when each step needs <strong>two or more inputs</strong>.</p>
+</div>
+</div>
 </section>
 <section id="which-one-should-i-use" class="level2">
 <h2 class="anchored" data-anchor-id="which-one-should-i-use">Which one should I use?</h2>
@@ -6306,40 +6378,10 @@ $drugB
 </tr>
 </tbody>
 </table>
-<section id="task-practice-the-apply-family" class="level5">
-<h5 class="anchored" data-anchor-id="task-practice-the-apply-family">Task : Practice the apply family</h5>
-<p>Use the <code>expr</code> matrix from above:</p>
-<ol type="1">
-<li>Calculate the <strong>lowest</strong> expression of each gene using <code>apply()</code>.</li>
-<li>Calculate the <strong>median</strong> of each sample using <code>apply()</code>.</li>
-<li>For each gene, calculate the difference between the <strong>mean of the treated samples</strong> (columns 3 and 4) and the <strong>mean of the control samples</strong> (columns 1 and 2). Write your own function inside <code>apply()</code>.</li>
-<li>The <code>for</code> loop below finds the highest cell count of each treatment in the <code>cell_counts</code> list. Rewrite it using <code>sapply()</code>.</li>
-</ol>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb67"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb67-1"><a href="#cb67-1" aria-hidden="true" tabindex="-1"></a>treatment_max <span class="ot">&lt;-</span> <span class="fu">numeric</span>(<span class="fu">length</span>(cell_counts))</span>
-<span id="cb67-2"><a href="#cb67-2" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb67-3"><a href="#cb67-3" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">seq_along</span>(cell_counts)) {</span>
-<span id="cb67-4"><a href="#cb67-4" aria-hidden="true" tabindex="-1"></a>  treatment_max[i] <span class="ot">&lt;-</span> <span class="fu">max</span>(cell_counts[[i]])</span>
-<span id="cb67-5"><a href="#cb67-5" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb67-6"><a href="#cb67-6" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb67-7"><a href="#cb67-7" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(treatment_max) <span class="ot">&lt;-</span> <span class="fu">names</span>(cell_counts)</span>
-<span id="cb67-8"><a href="#cb67-8" aria-hidden="true" tabindex="-1"></a>treatment_max</span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
-<div class="cell">
-<div class="code-copy-outer-scaffold"><div class="sourceCode cell-code" id="cb68"><pre class="sourceCode r code-with-copy"><code class="sourceCode r"><span id="cb68-1"><a href="#cb68-1" aria-hidden="true" tabindex="-1"></a><span class="co"># Write the solution here</span></span>
-<span id="cb68-2"><a href="#cb68-2" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co"> 1: lowest expression of each gene</span></span>
-<span id="cb68-3"><a href="#cb68-3" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb68-4"><a href="#cb68-4" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co"> 2: median of each sample</span></span>
-<span id="cb68-5"><a href="#cb68-5" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb68-6"><a href="#cb68-6" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co"> 3: mean(treated) - mean(control) for each gene</span></span>
-<span id="cb68-7"><a href="#cb68-7" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb68-8"><a href="#cb68-8" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co"> 4: rewrite the for loop with sapply()</span></span></code></pre></div><button title="Copy to Clipboard" class="code-copy-button"><i class="bi"></i></button></div>
-</div>
 
 
 <!-- -->
 
-</section>
 </section>
 </section>
 
@@ -7493,48 +7535,49 @@ $drugB
 <span id="cb69-678"><a href="#cb69-678" aria-hidden="true" tabindex="-1"></a><span class="fu">mapply</span>(<span class="cf">function</span>(s, e) <span class="fu">mean</span>(s<span class="sc">:</span>e), start, end)</span>
 <span id="cb69-679"><a href="#cb69-679" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb69-680"><a href="#cb69-680" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb69-681"><a href="#cb69-681" aria-hidden="true" tabindex="-1"></a><span class="fu">## Which one should I use?</span></span>
+<span id="cb69-681"><a href="#cb69-681" aria-hidden="true" tabindex="-1"></a>What happened here?</span>
 <span id="cb69-682"><a href="#cb69-682" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb69-683"><a href="#cb69-683" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Function <span class="pp">|</span> Input <span class="pp">|</span> Goes through <span class="pp">|</span> Output <span class="pp">|</span></span>
-<span id="cb69-684"><a href="#cb69-684" aria-hidden="true" tabindex="-1"></a><span class="pp">|----------------|-------------------|---------------------|----------------|</span></span>
-<span id="cb69-685"><a href="#cb69-685" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`apply()`</span> <span class="pp">|</span> matrix, data frame <span class="pp">|</span> rows (<span class="in">`1`</span>) or columns (<span class="in">`2`</span>) <span class="pp">|</span> vector (or matrix) <span class="pp">|</span></span>
-<span id="cb69-686"><a href="#cb69-686" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`lapply()`</span> <span class="pp">|</span> list, vector <span class="pp">|</span> each element <span class="pp">|</span> always a list <span class="pp">|</span></span>
-<span id="cb69-687"><a href="#cb69-687" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`sapply()`</span> <span class="pp">|</span> list, vector <span class="pp">|</span> each element <span class="pp">|</span> vector when possible <span class="pp">|</span></span>
-<span id="cb69-688"><a href="#cb69-688" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`tapply()`</span> <span class="pp">|</span> vector + vector of groups <span class="pp">|</span> each group <span class="pp">|</span> vector <span class="pp">|</span></span>
-<span id="cb69-689"><a href="#cb69-689" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`mapply()`</span> <span class="pp">|</span> two or more vectors <span class="pp">|</span> elements in parallel <span class="pp">|</span> vector or list <span class="pp">|</span></span>
-<span id="cb69-690"><a href="#cb69-690" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb69-691"><a href="#cb69-691" aria-hidden="true" tabindex="-1"></a><span class="fu">##### Task : Practice the apply family</span></span>
+<span id="cb69-683"><a href="#cb69-683" aria-hidden="true" tabindex="-1"></a><span class="ss">-   </span><span class="in">`function(s, e) mean(s:e)`</span> is a small function with **two** arguments: it builds the sequence from <span class="in">`s`</span> to <span class="in">`e`</span> and returns its mean.</span>
+<span id="cb69-684"><a href="#cb69-684" aria-hidden="true" tabindex="-1"></a><span class="ss">-   </span><span class="in">`start`</span> feeds the first argument (<span class="in">`s`</span>), and <span class="in">`end`</span> feeds the second argument (<span class="in">`e`</span>).</span>
+<span id="cb69-685"><a href="#cb69-685" aria-hidden="true" tabindex="-1"></a><span class="ss">-   </span><span class="in">`mapply()`</span> goes through both vectors **pair by pair**, using elements at the same position:</span>
+<span id="cb69-686"><a href="#cb69-686" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb69-687"><a href="#cb69-687" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Round <span class="pp">|</span> <span class="in">`s`</span> (from <span class="in">`start`</span>) <span class="pp">|</span> <span class="in">`e`</span> (from <span class="in">`end`</span>) <span class="pp">|</span> What the function does <span class="pp">|</span> Result <span class="pp">|</span></span>
+<span id="cb69-688"><a href="#cb69-688" aria-hidden="true" tabindex="-1"></a><span class="pp">|-------|--------------------|------------------|-------------------------------------------|--------|</span></span>
+<span id="cb69-689"><a href="#cb69-689" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 1 <span class="pp">|</span> 1 <span class="pp">|</span> 5 <span class="pp">|</span> <span class="in">`mean(1:5)`</span> = mean of 1, 2, 3, 4, 5 <span class="pp">|</span> **3** <span class="pp">|</span></span>
+<span id="cb69-690"><a href="#cb69-690" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 2 <span class="pp">|</span> 10 <span class="pp">|</span> 20 <span class="pp">|</span> <span class="in">`mean(10:20)`</span> = mean of 10, 11, ..., 20 <span class="pp">|</span> **15** <span class="pp">|</span></span>
+<span id="cb69-691"><a href="#cb69-691" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> 3 <span class="pp">|</span> 100 <span class="pp">|</span> 200 <span class="pp">|</span> <span class="in">`mean(100:200)`</span> = mean of 100, 101, ..., 200 <span class="pp">|</span> **150** <span class="pp">|</span></span>
 <span id="cb69-692"><a href="#cb69-692" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb69-693"><a href="#cb69-693" aria-hidden="true" tabindex="-1"></a>Use the <span class="in">`expr`</span> matrix from above:</span>
+<span id="cb69-693"><a href="#cb69-693" aria-hidden="true" tabindex="-1"></a>At the end, <span class="in">`mapply()`</span> collects the three results into one vector: <span class="in">`3 15 150`</span>.</span>
 <span id="cb69-694"><a href="#cb69-694" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb69-695"><a href="#cb69-695" aria-hidden="true" tabindex="-1"></a><span class="ss">1.  </span>Calculate the **lowest** expression of each gene using <span class="in">`apply()`</span>.</span>
-<span id="cb69-696"><a href="#cb69-696" aria-hidden="true" tabindex="-1"></a><span class="ss">2.  </span>Calculate the **median** of each sample using <span class="in">`apply()`</span>.</span>
-<span id="cb69-697"><a href="#cb69-697" aria-hidden="true" tabindex="-1"></a><span class="ss">3.  </span>For each gene, calculate the difference between the **mean of the treated samples** (columns 3 and 4) and the **mean of the control samples** (columns 1 and 2). Write your own function inside <span class="in">`apply()`</span>.</span>
-<span id="cb69-698"><a href="#cb69-698" aria-hidden="true" tabindex="-1"></a><span class="ss">4.  </span>The <span class="in">`for`</span> loop below finds the highest cell count of each treatment in the <span class="in">`cell_counts`</span> list. Rewrite it using <span class="in">`sapply()`</span>.</span>
+<span id="cb69-695"><a href="#cb69-695" aria-hidden="true" tabindex="-1"></a>::: callout-note</span>
+<span id="cb69-696"><a href="#cb69-696" aria-hidden="true" tabindex="-1"></a><span class="fu">## &quot;In parallel&quot; means pair by pair</span></span>
+<span id="cb69-697"><a href="#cb69-697" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb69-698"><a href="#cb69-698" aria-hidden="true" tabindex="-1"></a><span class="in">`mapply()`</span> does **not** try every combination (1 with 5, 1 with 20, ...). It only pairs the 1st element with the 1st, the 2nd with the 2nd, and so on.</span>
 <span id="cb69-699"><a href="#cb69-699" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb69-702"><a href="#cb69-702" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb69-703"><a href="#cb69-703" aria-hidden="true" tabindex="-1"></a><span class="co">#| eval: false</span></span>
-<span id="cb69-704"><a href="#cb69-704" aria-hidden="true" tabindex="-1"></a>treatment_max <span class="ot">&lt;-</span> <span class="fu">numeric</span>(<span class="fu">length</span>(cell_counts))</span>
-<span id="cb69-705"><a href="#cb69-705" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb69-706"><a href="#cb69-706" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">seq_along</span>(cell_counts)) {</span>
-<span id="cb69-707"><a href="#cb69-707" aria-hidden="true" tabindex="-1"></a>  treatment_max[i] <span class="ot">&lt;-</span> <span class="fu">max</span>(cell_counts[[i]])</span>
-<span id="cb69-708"><a href="#cb69-708" aria-hidden="true" tabindex="-1"></a>}</span>
-<span id="cb69-709"><a href="#cb69-709" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb69-710"><a href="#cb69-710" aria-hidden="true" tabindex="-1"></a><span class="fu">names</span>(treatment_max) <span class="ot">&lt;-</span> <span class="fu">names</span>(cell_counts)</span>
-<span id="cb69-711"><a href="#cb69-711" aria-hidden="true" tabindex="-1"></a>treatment_max</span>
+<span id="cb69-700"><a href="#cb69-700" aria-hidden="true" tabindex="-1"></a>The same thing written as a <span class="in">`for`</span> loop:</span>
+<span id="cb69-701"><a href="#cb69-701" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb69-704"><a href="#cb69-704" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
+<span id="cb69-705"><a href="#cb69-705" aria-hidden="true" tabindex="-1"></a>result <span class="ot">&lt;-</span> <span class="fu">numeric</span>(<span class="fu">length</span>(start))</span>
+<span id="cb69-706"><a href="#cb69-706" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb69-707"><a href="#cb69-707" aria-hidden="true" tabindex="-1"></a><span class="cf">for</span> (i <span class="cf">in</span> <span class="fu">seq_along</span>(start)) {</span>
+<span id="cb69-708"><a href="#cb69-708" aria-hidden="true" tabindex="-1"></a>  result[i] <span class="ot">&lt;-</span> <span class="fu">mean</span>(start[i]<span class="sc">:</span>end[i])</span>
+<span id="cb69-709"><a href="#cb69-709" aria-hidden="true" tabindex="-1"></a>}</span>
+<span id="cb69-710"><a href="#cb69-710" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb69-711"><a href="#cb69-711" aria-hidden="true" tabindex="-1"></a>result</span>
 <span id="cb69-712"><a href="#cb69-712" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
 <span id="cb69-713"><a href="#cb69-713" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb69-716"><a href="#cb69-716" aria-hidden="true" tabindex="-1"></a><span class="in">```{r}</span></span>
-<span id="cb69-717"><a href="#cb69-717" aria-hidden="true" tabindex="-1"></a><span class="co"># Write the solution here</span></span>
-<span id="cb69-718"><a href="#cb69-718" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co"> 1: lowest expression of each gene</span></span>
-<span id="cb69-719"><a href="#cb69-719" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb69-720"><a href="#cb69-720" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co"> 2: median of each sample</span></span>
-<span id="cb69-721"><a href="#cb69-721" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb69-722"><a href="#cb69-722" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co"> 3: mean(treated) - mean(control) for each gene</span></span>
-<span id="cb69-723"><a href="#cb69-723" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb69-724"><a href="#cb69-724" aria-hidden="true" tabindex="-1"></a><span class="co"># </span><span class="al">TODO</span><span class="co"> 4: rewrite the for loop with sapply()</span></span>
-<span id="cb69-725"><a href="#cb69-725" aria-hidden="true" tabindex="-1"></a></span>
-<span id="cb69-726"><a href="#cb69-726" aria-hidden="true" tabindex="-1"></a><span class="in">```</span></span>
+<span id="cb69-714"><a href="#cb69-714" aria-hidden="true" tabindex="-1"></a><span class="in">`sapply()`</span> goes through **one** vector, so the function gets one input at a time. `mapply()` is used when each step needs **two or more inputs**.</span>
+<span id="cb69-715"><a href="#cb69-715" aria-hidden="true" tabindex="-1"></a>:::</span>
+<span id="cb69-716"><a href="#cb69-716" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb69-717"><a href="#cb69-717" aria-hidden="true" tabindex="-1"></a><span class="fu">## Which one should I use?</span></span>
+<span id="cb69-718"><a href="#cb69-718" aria-hidden="true" tabindex="-1"></a></span>
+<span id="cb69-719"><a href="#cb69-719" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> Function <span class="pp">|</span> Input <span class="pp">|</span> Goes through <span class="pp">|</span> Output <span class="pp">|</span></span>
+<span id="cb69-720"><a href="#cb69-720" aria-hidden="true" tabindex="-1"></a><span class="pp">|----------------|-------------------|---------------------|----------------|</span></span>
+<span id="cb69-721"><a href="#cb69-721" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`apply()`</span> <span class="pp">|</span> matrix, data frame <span class="pp">|</span> rows (<span class="in">`1`</span>) or columns (<span class="in">`2`</span>) <span class="pp">|</span> vector (or matrix) <span class="pp">|</span></span>
+<span id="cb69-722"><a href="#cb69-722" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`lapply()`</span> <span class="pp">|</span> list, vector <span class="pp">|</span> each element <span class="pp">|</span> always a list <span class="pp">|</span></span>
+<span id="cb69-723"><a href="#cb69-723" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`sapply()`</span> <span class="pp">|</span> list, vector <span class="pp">|</span> each element <span class="pp">|</span> vector when possible <span class="pp">|</span></span>
+<span id="cb69-724"><a href="#cb69-724" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`tapply()`</span> <span class="pp">|</span> vector + vector of groups <span class="pp">|</span> each group <span class="pp">|</span> vector <span class="pp">|</span></span>
+<span id="cb69-725"><a href="#cb69-725" aria-hidden="true" tabindex="-1"></a><span class="pp">|</span> <span class="in">`mapply()`</span> <span class="pp">|</span> two or more vectors <span class="pp">|</span> elements in parallel <span class="pp">|</span> vector or list <span class="pp">|</span></span>
 </code></pre></div><button title="Copy to Clipboard" class="code-copy-button" data-in-quarto-modal><i class="bi"></i></button></div>
 </div></div></div></div></div>
 </div> <!-- /content -->
