@@ -545,6 +545,101 @@ setnames(dt_cancer,  "id", "sampleID")
 names(dt_cancer)
 ```
 
+### Removing extra spaces with `trimws()`
+
+Data typed by hand (for example in Excel) often contain **hidden spaces** at the start or the end of a value: `"male "` instead of `"male"`. We cannot see them when we look at the table, but for R these are **two different values**.
+
+```{r}
+dt_patients <- data.table(
+  id     = c("P1", "P2", "P3", "P4"),
+  gender = c("male", "male ", "female", " female"),  # hidden spaces!
+  city   = c("New York", "Zagreb", "Split", "Zagreb"),
+  age    = c(30, 41, 25, 52)
+)
+
+# we expect 2 groups, but we get 4
+dt_patients[, .N, by = gender]
+```
+
+This breaks counting, grouping (`by`), filtering (`gender == "male"`) and merging tables.
+
+#### `trimws()` -- trim white space
+
+`trimws()` removes spaces (and tabs and new lines) from the **start** and the **end** of a text. Spaces **inside** the text are kept.
+
+```{r}
+trimws("  male  ")
+trimws("New York ")  # the space between the words stays
+```
+
+With the argument `which`, you can choose which side to clean:
+
+```{r}
+trimws("  male  ", which = "left")   # only at the start
+trimws("  male  ", which = "right")  # only at the end
+trimws("  male  ", which = "both")   # both sides (default)
+```
+
+`trimws()` works on a whole vector at once, so we can use it on a column:
+
+```{r}
+trimws(dt_patients$gender)
+```
+
+#### Step 1: Which columns have extra spaces?
+
+We use `grepl()` with a regular expression (see [Basic regular expressions](Day1_IRB25_part3.qmd)):
+
+-   `^\\s` -- a space at the **start** of the text
+-   `\\s$` -- a space at the **end** of the text
+-   `|` -- **or**
+
+`grepl()` gives one `TRUE`/`FALSE` for **every value** in a column.
+
+`any()` then checks if **at least one** of them is `TRUE` and returns a single `TRUE` or `FALSE`, so we get **one answer per column**.
+
+With `lapply(.SD, ...)`, we check every column at once:
+
+```{r}
+dt_patients[, lapply(.SD, function(x) any(grepl("^\\s|\\s$", x)))]
+```
+
+Only `gender` has a problem. `city` is fine: the space in `"New York"` is inside the text, which is correct.
+
+#### Step 2: Which rows?
+
+```{r}
+dt_patients[grepl("^\\s|\\s$", gender)]
+```
+
+#### Step 3: Remove the spaces
+
+Fix one column:
+
+```{r}
+dt_patients[, gender := trimws(gender)]
+```
+
+Or fix all text columns at once. `.SDcols = is.character` selects only the **text** columns, so the numeric columns (like `age`) are not changed:
+
+```{r}
+dt_patients[, names(.SD) := lapply(.SD, trimws), .SDcols = is.character]
+```
+
+Now we get the 2 groups we expected:
+
+```{r}
+dt_patients[, .N, by = gender]
+```
+
+::: callout-tip
+## Good habit
+
+Check for extra spaces every time you import data that were typed by hand.
+
+`fread()` already removes spaces around values when importing (`strip.white = TRUE`), but **not** from values written in quotes (`"male "`). `read.csv()` does not remove them at all by default. So it is always worth checking.
+:::
+
 ### Ordering columns
 
 Subseting
