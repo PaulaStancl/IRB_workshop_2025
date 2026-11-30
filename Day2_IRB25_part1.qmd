@@ -158,10 +158,10 @@ Example:
 #### Task example: Convert ***iris*** to data table using as.data.table
 
 Create a variable **iris_dt** that contains iris data set as data.table object. In this tutorial we are going to compare and analyze the default data set ***iris*** as data frame and data table objects.
+
 ```{r, include=FALSE}
 iris_dt <- as.data.table(iris)
 ```
-
 
 ```{r}
 # Write solution here
@@ -171,15 +171,15 @@ iris_dt <- as.data.table(iris)
 
 ### Syntax comparison
 
-+----------------------------------+-------------------+---------------+
-| Operation                        | *data.frame*      | ```           |
-|                                  |                   | _data.table_  |
-|                                  |                   | ```           |
-+==================================+===================+===============+
-| Subseting rows                   | `df[1:20, ]`      | `df[1:20]`    |
-+----------------------------------+-------------------+---------------+
-| Subseting rows based on criteria | `df[df$id < 4, ]` | `df[id < 4]`  |
-+----------------------------------+-------------------+---------------+
++----------------------------------+-------------------+----------------+
+| Operation                        | *data.frame*      | ```            |
+|                                  |                   | _data.table_   |
+|                                  |                   | ```            |
++==================================+===================+================+
+| Subseting rows                   | `df[1:20, ]`      | `df[1:20]`     |
++----------------------------------+-------------------+----------------+
+| Subseting rows based on criteria | `df[df$id < 4, ]` | `df[id < 4]`   |
++----------------------------------+-------------------+----------------+
 
 ##### Task
 
@@ -309,7 +309,7 @@ iris_dt[, .( mean_col = mean(Sepal.Width) ), by=Species]
 
 `data.table` offers an elegant and efficient way to perform multiple calculations on columns and save the results --- all in a concise syntax.
 
-Example: Calculate mean, standard deviation, max, min, and count of `Sepal.Width` by Species, then order by mean. ::: callout-important With `data.table`, you can chain multiple operations using square brackets `[]`, similar in spirit to the `dplyr` pipe `%>%`. :::
+Example: Calculate mean, standard deviation, max, min, and count of `Sepal.Width` by Species, then order by mean.
 
 +--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------+
 | *data.frame*                                                                                                                                                                                                                                                 | *data.table*                                                                                                                                                    |
@@ -334,21 +334,11 @@ iris_dt[ ,
 
 ##### Task
 
-Select all rows where Sepal.Length \< 6.7 and flower species **virginica** and calculate mean Petal.Width in **iris_dt.** Do it with and without chaining.
-
-*With chaining*
+Select all rows where Sepal.Length \< 6.7 and flower species **virginica** and calculate mean Petal.Width in **iris_dt.**
 
 ```{r}
 # Write the solution here
 ```
-
-*No chaining*
-
-```{r}
-# Write the solution here
-```
-
-
 
 ### Adding new permanent columns
 
