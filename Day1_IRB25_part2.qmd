@@ -225,12 +225,12 @@ ifelse(temps >= 20, "Warm", "Cool")
 
 ### Summary of conditional statements
 
-| Syntax                | Description                                                | Example                          |
+| Syntax | Description | Example |
 |-------------------|--------------------------------|---------------------|
-| `if (condition)`      | Executes code only if the condition is `TRUE`              | `if (x > 0) print("Positive")`   |
-| `else`                | Executes code if the previous `if` was `FALSE`             | `else print("Not positive")`     |
-| `else if (condition)` | Checks another condition if the first `if` fails           | `else if (x == 0) print("Zero")` |
-| `ifelse(cond, a, b)`  | Vectorized `if`, returns `a` if `cond` is `TRUE`, else `b` | `ifelse(x > 0, "Yes", "No")`     |
+| `if (condition)` | Executes code only if the condition is `TRUE` | `if (x > 0) print("Positive")` |
+| `else` | Executes code if the previous `if` was `FALSE` | `else print("Not positive")` |
+| `else if (condition)` | Checks another condition if the first `if` fails | `else if (x == 0) print("Zero")` |
+| `ifelse(cond, a, b)` | Vectorized `if`, returns `a` if `cond` is `TRUE`, else `b` | `ifelse(x > 0, "Yes", "No")` |
 
 ------------------------------------------------------------------------
 
@@ -345,44 +345,320 @@ my_function <- function(x) {
 
 # Apply family
 
-The `apply` family of functions (`apply`, `lapply`, `sapply`, `tapply`, `mapply`, etc.) is used to perform operations on data structures without writing explicit loops.
+Very often we want to do **the same thing many times**: calculate the mean of *every* gene, the maximum of *every* sample, or the size of *every* group of cells.
 
-### Summary of the `apply` Family
+There are two ways to do this in R:
 
-| Function   | Input Type         | Output Type     | Description                                 |
-|-----------------|-----------------|-----------------|---------------------|
-| `apply()`  | matrix, data.frame | vector, array   | Apply a function over rows or columns       |
-| `lapply()` | list, vector       | list            | Apply a function to each element            |
-| `sapply()` | list, vector       | simplified list | Like `lapply()`, but returns vector/matrix  |
-| `tapply()` | vector + factor    | vector, array   | Apply a function to grouped subsets         |
-| `mapply()` | multiple vectors   | vector, list    | Apply a function in parallel over arguments |
+-   a **`for` loop**: you write the repetition yourself, step by step
+-   the **`apply` family**: you only say **what** to do and **on what**, and R does the repetition for you
 
-### Examples
+To understand what `apply` does for us, let's first have a quick look at a loop.
 
-1.  `sapply()` -- Simplified apply (tries to return vector or matrix)
+## A quick look at a `for` loop
+
+A `for` loop repeats a block of code once for every value in a vector:
 
 ```{r}
-(lst <- list(a = 1:5, b = 6:10))
-# Same as lapply(), but returns a simplified vector
-sapply(lst, mean)
+for (i in 1:3) {
+  print(i * 10)
+}
 ```
 
-2.  `lapply()` -- list apply
+Read it as: *"for each `i` in 1, 2, 3, run the code between `{ }`"*. In the first round `i` is 1, in the second round 2, and in the third round 3.
+
+### Example: mean of every row with a `for` loop
+
+Let's take a small gene expression matrix: **genes in rows**, **samples in columns**.
 
 ```{r}
-# Get the mean of each list element
-lapply(lst, mean)
+expr <- matrix(
+  c(5, 8,  2, 10,
+    3, 4,  6,  7,
+    9, 1,  2,  4),
+  nrow = 3, byrow = TRUE,
+  dimnames = list(
+    c("geneA", "geneB", "geneC"),                # row names
+    c("ctrl_1", "ctrl_2", "treat_1", "treat_2")  # column names
+  )
+)
+expr
 ```
 
-3.  `apply()` -- Apply over rows or columns of a matrix or data frame
+**Question:** what is the mean expression of each gene (each row)?
+
+With a `for` loop, we go through the rows one by one:
 
 ```{r}
-# Create a 3x3 matrix
-(mat <- matrix(1:9, nrow = 3) )
+# 1. prepare an empty vector for results
+gene_means <- numeric(nrow(expr))
 
-# Calculate the mean of each column (2 = columns)
-apply(mat, 2, mean)
+# 2. go through the rows one by one: i = 1, 2, 3
+for (i in 1:nrow(expr)) {
+  # 3. take row i, calculate its mean and store it at position i
+  gene_means[i] <- mean(expr[i, ])
+}
 
-# Calculate the sum of each row (1 = rows)
-apply(mat, 1, sum)
+# 4. add gene names to the result
+names(gene_means) <- rownames(expr)
+gene_means
+```
+
+::: callout-tip
+## Hint: do you remember `rowMeans()`?
+
+In the first part of the workshop ([Introduction to R → Matrix](Day1_IRB25_part1.qmd#matrix)), we mentioned useful functions for matrices: `rowSums()`, `colSums()`, `rowMeans()` and `colMeans()`.
+
+`rowMeans()` is the elegant way to do exactly what our `for` loop does. It gives the same result in one line, and it is faster:
+
+```{r}
+rowMeans(expr)
+```
+:::
+
+## `apply()` -- the simplest case: a matrix
+
+But not every calculation has a ready-made function. What if we want the **highest** expression of each gene? There is no `rowMax()` in base R.
+
+This is where `apply()` helps: it works like `rowMeans()`, but with **any function** you choose.
+
+::::: columns
+::: {.column width="50%"}
+**With a `for` loop**
+
+```{r}
+gene_max <- numeric(nrow(expr))
+
+for (i in 1:nrow(expr)) {
+  gene_max[i] <- max(expr[i, ])
+}
+
+names(gene_max) <- rownames(expr)
+gene_max
+```
+:::
+
+::: {.column width="50%"}
+**With `apply()`**
+
+```{r}
+apply(expr, 1, max)
+```
+
+The result is the same, but `apply()` did all four steps for us: it prepared the result, went through every row, calculated the maximum and kept the gene names.
+:::
+:::::
+
+### How to read `apply()`
+
+``` r
+apply(X, MARGIN, FUN)
+```
+
+| Argument | Meaning | In our example |
+|----------------|-----------------------------------------|----------------|
+| `X` | the matrix (or data frame) | `expr` |
+| `MARGIN` | `1` = go through **rows**, `2` = go through **columns** | `1` |
+| `FUN` | the function used on each row/column | `max` |
+
+So `rowMeans(expr)` is simply the elegant (and faster) version of `apply(expr, 1, mean)`:
+
+```{r}
+apply(expr, 1, mean)
+```
+
+::: callout-tip
+## How to remember `MARGIN`
+
+Think of indexing: `expr[row, column]`. **Rows come first (1)**, **columns second (2)**.
+:::
+
+Highest value of each **sample** (column):
+
+```{r}
+apply(expr, 2, max)
+```
+
+Standard deviation of each **sample**:
+
+```{r}
+apply(expr, 2, sd)
+```
+
+### Using your own function
+
+`FUN` can be **any function**, also one you write yourself. For example, the range of expression (max − min) of each gene:
+
+```{r}
+apply(expr, 1, function(x) max(x) - min(x))
+```
+
+Here `x` is **one row** of the matrix. `apply()` passes each row to the function, one at a time.
+
+You can also use a function that you defined before:
+
+```{r}
+expression_range <- function(x) {
+  max(x) - min(x)
+}
+
+apply(expr, 1, expression_range)
+```
+
+::: callout-note
+## Rule of thumb
+
+For sums and means of rows and columns, use the elegant `rowSums()`, `colSums()`, `rowMeans()` and `colMeans()`. Use `apply()` for everything else.
+:::
+
+## `for` loop or `apply`?
+
+Both give the same result. `apply()` is not magic: inside, it also goes through the elements one by one, just like a loop. So the question is not *"which is correct"*, but *"which is easier to write and read"*.
+
+**Use `apply` family when** you want **one result for each element** (each row, column, list element or group):
+
+-   the code is shorter and easier to read
+-   you do not need to prepare an empty result vector
+-   names are kept automatically
+-   there are fewer chances for mistakes with indexes like `i`
+
+**Use a `for` loop when each step depends on the previous step.** For example, cells divide in cycles, and each cycle starts from the cells left after the previous one:
+
+```{r}
+cells <- 48
+
+for (cycle in 1:3) {
+  cells <- cells * 2
+  cat("After cycle", cycle, "there are", cells, "cells\n")
+}
+```
+
+A `for` loop is also a natural choice when you want to *do* something in each step instead of returning a value, such as saving a file or a plot for each sample.
+
+## `lapply()` and `sapply()` -- lists and vectors
+
+A matrix has rows and columns, but a **list** does not. Here, each treatment has a different number of measurements, so we cannot store them in a matrix:
+
+```{r}
+cell_counts <- list(
+  ctrl  = c(120, 135, 128),
+  drugA = c(80, 95, 70, 88),
+  drugB = c(150, 160)
+)
+cell_counts
+```
+
+For lists there is no `MARGIN`. `lapply()` and `sapply()` simply go through the list **element by element**:
+
+::::: columns
+::: {.column width="50%"}
+**With a `for` loop**
+
+```{r}
+treatment_means <- numeric(length(cell_counts))
+
+for (i in seq_along(cell_counts)) {
+  treatment_means[i] <- mean(cell_counts[[i]])
+}
+
+names(treatment_means) <- names(cell_counts)
+treatment_means
+```
+:::
+
+::: {.column width="50%"}
+**With `sapply()`**
+
+```{r}
+sapply(cell_counts, mean)
+```
+:::
+:::::
+
+The difference between `lapply()` and `sapply()` is only **the shape of the result**:
+
+```{r}
+# lapply() always returns a list
+lapply(cell_counts, mean)
+
+# sapply() simplifies the result to a vector when possible
+sapply(cell_counts, mean)
+```
+
+As with `apply()`, you can use your own function. Number of measurements and coefficient of variation (sd / mean) of each treatment:
+
+```{r}
+sapply(cell_counts, length)
+
+sapply(cell_counts, function(x) sd(x) / mean(x))
+```
+
+## `tapply()` -- apply by groups
+
+Often the same data are stored as **one vector of values** and **one vector of groups**:
+
+```{r}
+cells     <- c(120, 135, 128, 80, 95, 70, 88, 150, 160)
+treatment <- c("ctrl", "ctrl", "ctrl",
+               "drugA", "drugA", "drugA", "drugA",
+               "drugB", "drugB")
+
+# mean of cells for each treatment
+tapply(cells, treatment, mean)
+```
+
+The result is the same as `sapply(cell_counts, mean)`. Only the shape of the input data is different.
+
+## `mapply()` -- several inputs at the same time
+
+`mapply()` goes through **two or more vectors in parallel**: the first elements together, then the second elements together, and so on.
+
+```{r}
+start <- c(1, 10, 100)
+end   <- c(5, 20, 200)
+
+# mean of start:end for each pair: 1:5, 10:20 and 100:200
+mapply(function(s, e) mean(s:e), start, end)
+```
+
+## Which one should I use?
+
+| Function | Input | Goes through | Output |
+|----------------|-------------------|---------------------|----------------|
+| `apply()` | matrix, data frame | rows (`1`) or columns (`2`) | vector (or matrix) |
+| `lapply()` | list, vector | each element | always a list |
+| `sapply()` | list, vector | each element | vector when possible |
+| `tapply()` | vector + vector of groups | each group | vector |
+| `mapply()` | two or more vectors | elements in parallel | vector or list |
+
+##### Task : Practice the apply family
+
+Use the `expr` matrix from above:
+
+1.  Calculate the **lowest** expression of each gene using `apply()`.
+2.  Calculate the **median** of each sample using `apply()`.
+3.  For each gene, calculate the difference between the **mean of the treated samples** (columns 3 and 4) and the **mean of the control samples** (columns 1 and 2). Write your own function inside `apply()`.
+4.  The `for` loop below finds the highest cell count of each treatment in the `cell_counts` list. Rewrite it using `sapply()`.
+
+```{r}
+#| eval: false
+treatment_max <- numeric(length(cell_counts))
+
+for (i in seq_along(cell_counts)) {
+  treatment_max[i] <- max(cell_counts[[i]])
+}
+
+names(treatment_max) <- names(cell_counts)
+treatment_max
+```
+
+```{r}
+# Write the solution here
+# TODO 1: lowest expression of each gene
+
+# TODO 2: median of each sample
+
+# TODO 3: mean(treated) - mean(control) for each gene
+
+# TODO 4: rewrite the for loop with sapply()
+
 ```
