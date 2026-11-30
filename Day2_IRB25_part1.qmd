@@ -309,28 +309,38 @@ iris_dt[, .( mean_col = mean(Sepal.Width) ), by=Species]
 
 `data.table` offers an elegant and efficient way to perform multiple calculations on columns and save the results --- all in a concise syntax.
 
-Example: Calculate mean, standard deviation, max, min, and count of `Sepal.Width` by Species, then order by mean.
+Example: Calculate mean, standard deviation, min and max of `Sepal.Width` by Species, then order by mean.
 
-+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------+
-| *data.frame*                                                                                                                                                                                                                                                 | *data.table*                                                                                                                                                    |
-+==============================================================================================================================================================================================================================================================+=================================================================================================================================================================+
-| <font size="4">`meanic <- by(iris$Sepal.Width,INDICES = iris$Species, mean)` `sdic <- by(iris$Sepal.Width,INDICES = iris$Species, sd)` `maxx <- by(iris$Sepal.Width,INDICES = iris$Species, max)` `minx <- by(iris$Sepal.Width,INDICES = iris$Species, min)` | <font size="4">`iris_dt[ ,` `.(mean=mean(Sepal.Width),` `sd=sd(Sepal.Width),` `min_x= min(Sepal.Width),` `max_x= max(Sepal.Width)),` `by=Species][order(mean)]` |
-|                                                                                                                                                                                                                                                              |                                                                                                                                                                 |
-| `res_df <- data.frame(as.numeric(meanic),` `as.numeric(sdic),` `as.numeric(maxx),` `as.numeric(minx))`                                                                                                                                                       | </font>                                                                                                                                                         |
-|                                                                                                                                                                                                                                                              |                                                                                                                                                                 |
-| `res_df[order(res_df$as.numeric.meanic.),]`</font>                                                                                                                                                                                                           |                                                                                                                                                                 |
-+--------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------+-----------------------------------------------------------------------------------------------------------------------------------------------------------------+
-
-Output example
+::::: columns
+::: {.column width="50%"}
+*data.frame* (with `tapply()`)
 
 ```{r}
-iris_dt[ , 
-        .(mean=mean(Sepal.Width),
-          sd=sd(Sepal.Width),
-          min_x= min(Sepal.Width),
-          max_x= max(Sepal.Width)),
-        by=Species][order(mean)]
+res_df <- data.frame(
+  mean  = tapply(iris$Sepal.Width, iris$Species, mean),
+  sd    = tapply(iris$Sepal.Width, iris$Species, sd),
+  min_x = tapply(iris$Sepal.Width, iris$Species, min),
+  max_x = tapply(iris$Sepal.Width, iris$Species, max)
+)
+res_df[order(res_df$mean), ]
 ```
+:::
+
+::: {.column width="50%"}
+*data.table*
+
+```{r}
+iris_dt[ ,
+        .(mean  = mean(Sepal.Width),
+          sd    = sd(Sepal.Width),
+          min_x = min(Sepal.Width),
+          max_x = max(Sepal.Width)),
+        by = Species][order(mean)]
+```
+:::
+:::::
+
+The result is the same, but with *data.frame* we have to repeat `tapply(iris$Sepal.Width, iris$Species, ...)` for every calculation, while *data.table* does everything in one `[ ]`.
 
 ##### Task
 
