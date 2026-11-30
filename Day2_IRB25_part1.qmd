@@ -717,5 +717,29 @@ dcast(tb1.m1, sampleID + cancer ~ genes, value.var = "n_mutations")
 The `fwrite()` function from the `data.table` package is a fast and efficient way to write data tables to disk.
 
 ::: callout-tip
+```r
 fwrite(dt, file = "results/iris_summary.csv")
+```
+:::
+
+::: callout-tip
+## Saving R objects with `saveRDS()`
+
+If you want to continue working with a table **in R** later, save it as an `.rds` file:
+
+```r
+# save
+saveRDS(dt, file = "results/iris_summary.rds")
+
+# load it again (in the same or a new R session)
+dt <- readRDS("results/iris_summary.rds")
+```
+
+Why is this useful?
+
+-   The object comes back **exactly as it was**: column types (factors, dates) and the `data.table` class are kept. After saving and reading a `.csv`, factors come back as text.
+-   You can save **any R object**, not only tables: lists, vectors, results of a statistical test or a model.
+-   The file is **compressed**, so it is smaller and fast to load.
+
+Use `.csv` (`fwrite()`) when you want to open the table in Excel or share it with people who do not use R. `.rds` files can only be opened in R.
 :::

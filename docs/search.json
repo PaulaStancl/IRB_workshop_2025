@@ -172,7 +172,7 @@
     "href": "Day2_IRB25_part1.html#saving-a-table-with-fwrite",
     "title": "Table manipulation",
     "section": "Saving a table with fwrite()",
-    "text": "Saving a table with fwrite()\nThe fwrite() function from the data.table package is a fast and efficient way to write data tables to disk.\n\n\n\n\n\n\nTip\n\n\n\nfwrite(dt, file = “results/iris_summary.csv”)"
+    "text": "Saving a table with fwrite()\nThe fwrite() function from the data.table package is a fast and efficient way to write data tables to disk.\n\n\n\n\n\n\nTip\n\n\n\nfwrite(dt, file = \"results/iris_summary.csv\")\n\n\n\n\n\n\n\n\nTipSaving R objects with saveRDS()\n\n\n\nIf you want to continue working with a table in R later, save it as an .rds file:\n# save\nsaveRDS(dt, file = \"results/iris_summary.rds\")\n\n# load it again (in the same or a new R session)\ndt &lt;- readRDS(\"results/iris_summary.rds\")\nWhy is this useful?\n\nThe object comes back exactly as it was: column types (factors, dates) and the data.table class are kept. After saving and reading a .csv, factors come back as text.\nYou can save any R object, not only tables: lists, vectors, results of a statistical test or a model.\nThe file is compressed, so it is smaller and fast to load.\n\nUse .csv (fwrite()) when you want to open the table in Excel or share it with people who do not use R. .rds files can only be opened in R."
   },
   {
     "objectID": "Day1_IRB25_part3.html",
