@@ -64,8 +64,6 @@ grep("pattern", your_vector)
 -   To return the indices or values that **do not match**, use: `invert = TRUE`
 :::
 
-![](input/regex_meme.jpeg){fig-align="center" width="60%"}
-
 ![Regular expressions cheatsheet. Source: [stringr cheatsheet](https://rstudio.github.io/cheatsheets/strings.pdf), Posit Software, PBC (CC BY-SA 4.0).](input/regex_cheatsheet_stringr.png){fig-align="center"}
 
 ### Example : How to use grep?
