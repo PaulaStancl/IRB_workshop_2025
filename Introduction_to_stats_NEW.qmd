@@ -1,9 +1,9 @@
 ---
 title: "Introduction to statistics"
 author: 
-  - name: "dr.sc. Paula Breyer"
+  - name: "dr. sc. Paula Breyer"
     affiliation: "Bioinformatics group, Faculty of Science"
-  - name: "dr.sc. Andrea Gelemanović"
+  - name: "dr. sc. Andrea Gelemanović"
     affiliation: "MedILS, UNIST"
 format:
   html:
@@ -24,78 +24,127 @@ execute:
 
 # Part 1: Exploratory data analysis
 
-## Define research question
+## **Data set for analysis**
 
-We will continue to analyze the [HeartDisease](https://vincentarelbundock.github.io/Rdatasets/csv/CardioDataSets/heartdisease_tbl_df.csv) dataset to explore patterns and potential risk factors associated with heart conditions.
+We will analyze the [HeartDisease](https://vincentarelbundock.github.io/Rdatasets/csv/CardioDataSets/heartdisease_tbl_df.csv) dataset to explore patterns and potential risk factors associated with heart conditions. Our main outcome variable will be ***HeartDisease***.
 
-Let's say that our research question will be: "Which factors are most associated with high cholesterol levels in this cohort of patients?"
-
-We will treat Cholesterol as the outcome variable and analyze the effects of other available characteristics on it.
-
-## Load the data
-
-#### Question:
-
-What is the very first thing you do when starting a new analysis?
-
-1.  ?
-2.  ?
-3.  ?
+## Load libraries
 
 Import relevant libraries that you will need for data analysis.
 
-```{r}
+```{r, warning=FALSE, message=FALSE}
+
+# Install one package
+#install.packages("ggpubr")
+
+# Load one package
+library(ggpubr)
+
+# What if you want to install and load several packages at once?
 vec_pkgs <- c(
-  "data.table", "ggplot2", "ggpubr", 
-  "corrplot", # For correlation matrix plot
-  "rstatix", # identify_outliers
-  "outliers", # grubbs.test
-  "EnvStats",# rosnerTest
-  "Hmisc", # rcorr
-  "car" # Variance Inflation Factor (VIF) to check multicollinearity
+  "data.table",      # Data manipulation
+  "ggplot2",         # Data visualization
+  "ggpubr",          # Advanced ggplot2 package for enhanced visualizations
+  "corrplot",        # Visualization of correlation
+  "Hmisc",           # Various useful functions, we will use function "rcorr" for correlation analysis
+  "openxlsx",        # To save results as Excel files
+  "broom",           # To tidy R regular outputs
+  "kableExtra",      # To add features to clean table outputs
+  "car"              # Variance Inflation Factor (VIF) to check multicollinearity
 )
 
 for (pkgs in vec_pkgs) {
   if (!require(pkgs, character.only = TRUE)) install.packages(pkgs)
   library(pkgs, character.only = TRUE)
 }
-
 ```
 
-Import [HeartDisease](https://vincentarelbundock.github.io/Rdatasets/csv/CardioDataSets/heartdisease_tbl_df.csv) dataset and remove unnecessary columns.
+**`set.seed()`** in R sets the random number generator seed, which ensures that any random operations are reproducible.
 
-```{r}
-# write your solution here
+When you perform these tasks they involve randomness. Without `set.seed(`), the results would change every time you run the code. By setting a seed, you ensure that the same random split happens every time, and that others can reproduce your results exactly.
+
+```{r, warning=FALSE, message=FALSE}
+# Set seed for reproducibility
+set.seed(12345)
+```
+
+## Load the data
+
+Import [HeartDisease](https://vincentarelbundock.github.io/Rdatasets/csv/CardioDataSets/heartdisease_tbl_df.csv) dataset. As a first step, we’ll use the **`fread()`** function from the **`data.table`** package to efficiently import the dataset directly from an online source (or from your locally stored file).
+
+```{r, warning=FALSE, message=FALSE}
+# Import the data with function fread
 heart_disease <- fread("https://vincentarelbundock.github.io/Rdatasets/csv/CardioDataSets/heartdisease_tbl_df.csv")
+
+# heart_disease <- fread("heartdisease_tbl_df.csv")
 ```
 
-What can you conclude from your data? How many variables, samples? Which variable is of what class?
+## Get to know your data
+
+1.  How many patients are in your table?
 
 ```{r}
-# write your solution here
+# Dimensions of the data (number of rows and columns)
+dim(heart_disease)
+
+# Check how your data looks like (first 6 rows and all columns)
+head(heart_disease)
 ```
 
--   dependent variable*: Cholesterol*
+2.  What can you conclude from your data? What classes of variables you have in your data?
 
--   numeric predictors: ?
+```{r}
+# Check the structure of the data
+str(heart_disease)
+```
 
--   categorical factors: ?
+3.  Is there any column that is irrelevant for later analysis?
+
+```{r}
+# Remove columns that are not relevant for analysis
+heart_disease[, rownames := NULL]
+```
+
+4.  Check some basic statistics of your data:
+
+```{r}
+summary(heart_disease)
+```
 
 ### Check categorical variables
 
-```{r}
-# write your solution here
-```
-
-Let's change *BloodSugar* (FALSE/TRUE) to numerical variable (0/1). How would you do it the simplest way?
+5.  Check some basic statistics of you categorical variables:
 
 ```{r}
-# write your solution here
+# For one variable
+table(heart_disease$HeartDisease)
 ```
 
-### Convert numerical variables to categorical
+```{r}
+# For multiple variables
+lapply(heart_disease[, .(Sex, 
+                         ChestPain, 
+                         BloodSugar, 
+                         ExerciseInducedAngina, 
+                         HeartDisease)], 
+       table, useNA = "always")
+```
 
-If you would have any numeric variable which R should in fact treat as categorical variables, you need to first convert them to categorical. This is crucial because comparing means across groups (e.g. our newly changed *BloodSugar* variable) requires factors, not numbers.
+```{r}
+# Check for all character variables
+lapply(heart_disease[, .SD, .SDcols = is.character], table)
+```
+
+6.  Let's change ***BloodSugar*** (FALSE/TRUE) to numerical variable (0/1). How would you do it the simplest way?
+
+```{r}
+heart_disease$BloodSugar <- ifelse(heart_disease$BloodSugar == TRUE, 1, 0)
+table(heart_disease$BloodSugar)
+```
+
+7.  Convert numerical variables to categorical - why?
+
+If you would have any numeric variable which R should in fact treat as categorical variables, you need to first convert them to categorical. This is crucial because comparing means across groups (e.g. our newly changed ***BloodSugar*** variable) requires factors, not numbers.
 
 ```{r}
 # Apply factor conversion with correct labeling
@@ -103,61 +152,197 @@ heart_disease[, BloodSugar := as.factor(BloodSugar)]
 #heart_disease[, BloodSugar := factor(BloodSugar, levels = c(0, 1), labels = c("No", "Yes"))]
 ```
 
-**Check categorical variables (again)**
+8.  Check categorical variables (again):
 
 ```{r}
 lapply(heart_disease[, .SD, .SDcols = is.character], table)
 ```
 
 ```{r}
-lapply(heart_disease[, .SD, .SDcols = function(x) is.character(x) | is.factor(x)], table)
+lapply(heart_disease[, .SD, 
+                     .SDcols = function(x) is.character(x) | is.factor(x)], 
+       table, useNA = "always")
 ```
 
-#### Question:
-
-Can you define what type of data is `factor` in R?
-
-#### Task:
-
-Make descriptive statistics for *Cholesterol* variable grouped by 1) *HeartDisease,* 2) *ChestPain*, and 3) *BloodSugar.*
+9.  Let's do something very advanced and convert all categorical variables into factors:
 
 ```{r}
-# write your solution here
+str(heart_disease)
+heart_disease[, (names(.SD)) := lapply(.SD, as.factor),
+              .SDcols = is.character]
+str(heart_disease)
 ```
 
-## Familiarize yourself with the data
+10. How many patients are *Asymptomatic* based on ***ChestPain***?
 
-To evaluate some descriptive statistics we can first visually inspect the data.
+```{r}
+heart_disease[ChestPain == "Asymptomatic", .N]
+```
+
+11. Which ***ChestPain*** types are more common among those with ***HeartDisease***?
+
+```{r}
+heart_disease[HeartDisease == "Yes", .N, by = ChestPain]
+
+# Other format ideas
+heart_disease[, .N, by = .(ChestPain, HeartDisease)][order(ChestPain)]
+
+table(heart_disease$HeartDisease, heart_disease$ChestPain)
+```
+
+12. Which female patient has the highest ***MaximumHR***? What about the male patients?
+
+```{r}
+heart_disease[, .(max_HR = max(MaximumHR)), by = Sex]
+```
+
+13. Classify patients as Young (\<45) or Old (≥45) and count them by ***HeartDisease*** status.
+
+```{r}
+# Use `ifelse()` inside data.table with age group labels
+heart_disease[, .N, by = .(AgeGroup = ifelse(Age < 45, "Young", "Old"), HeartDisease)]
+
+# What if we want to create a permanent new column AgeGroup?
+heart_disease[, AgeGroup := ifelse(Age < 45, "Young", "Old")]
+
+# Why nothing happened? Check your heart_disease data.table
+heart_disease
+```
+
+## Descriptive statistics
+
+14. Make descriptive statistics for ***Cholesterol*** variable grouped by ***HeartDisease** status.*
+
+```{r, error=TRUE}
+# Summary of complete data
+summary(heart_disease$Cholesterol)
+
+heart_disease[, .(
+  mean_cholesterol = mean(Cholesterol),
+  sd_cholesterol = sd(Cholesterol),
+  median_cholesterol = median(Cholesterol),
+  iqr_cholesterol = IQR(Cholesterol),
+  min_cholesterol = min(Cholesterol),
+  max_cholesterol = max(Cholesterol)
+), by = HeartDisease]
+```
+
+```{r}
+# Why do we get error here?
+class(heart_disease$Cholesterol)
+typeof(heart_disease$Cholesterol)
+
+heart_disease[, Cholesterol := as.numeric(Cholesterol)]
+```
+
+```{r}
+# Now it will work correctly
+heart_disease[, .(
+  mean_cholesterol = mean(Cholesterol),
+  sd_cholesterol = sd(Cholesterol),
+  median_cholesterol = median(Cholesterol),
+  iqr_cholesterol = IQR(Cholesterol),
+  min_cholesterol = min(Cholesterol),
+  max_cholesterol = max(Cholesterol)
+), by = HeartDisease]
+```
+
+15. What if you want to do it for all other variables?
+
+```{r, warning=FALSE, message=FALSE}
+heart_disease[, lapply(.SD, mean)]
+
+heart_disease[, lapply(.SD, mean, na.rm = TRUE)]
+
+heart_disease[, lapply(.SD, mean), .SDcols = is.numeric]
+
+heart_disease[, lapply(.SD, median), .SDcols = is.numeric, by = HeartDisease]
+```
+
+16. What if you want to do it for all other variables but for several statistical measures?
+
+```{r}
+heart_disease[, lapply(.SD, function(x) list(mean = mean(x), median = median(x))), 
+              .SDcols = is.numeric, 
+              by = HeartDisease]
+
+heart_disease[, unlist(lapply(.SD, function(x) list(mean = mean(x), median = median(x)))), 
+              .SDcols = is.numeric, 
+              by = HeartDisease]
+
+heart_disease[, as.list(unlist(lapply(.SD, function(x) list(mean = mean(x), median = median(x))))), 
+              .SDcols = is.numeric, 
+              by = HeartDisease]
+```
 
 ### Normality check
 
+17. Let's do some normality checks now using histograms.
+
+So far you were using **`ggplot2`** package to create nice plots. The **`ggpubr`** package simplifies the process of making polished, publication-ready figures. It includes easy theming, statistical annotations, and tools for combining plots.
+
 ```{r}
-# Make histograms
-gghistogram(heart_disease, x = "Cholesterol", fill = "HeartDisease")
-gghistogram(heart_disease, x = "Cholesterol", fill = "BloodSugar")
-gghistogram(heart_disease, x = "Cholesterol", fill = "HeartDisease", facet.by = "BloodSugar")
+gghistogram(heart_disease, 
+            x = "Cholesterol")
+
+gghistogram(heart_disease, 
+            x = "Cholesterol", 
+            facet.by = "HeartDisease")
+
+gghistogram(heart_disease, 
+            x = "Cholesterol", 
+            fill = "BloodSugar")
+
+gghistogram(heart_disease, 
+            x = "Cholesterol", 
+            fill = "HeartDisease", 
+            facet.by = "BloodSugar")
 ```
 
-#### Question:
-
-What function `ggdensity` does?
+18. What function **`ggdensity()`** does?
 
 ```{r}
-# write your solution here
-```
-
-What function `ggqqplot` does?
-
-```{r}
-# Make Q-Q plot
-ggqqplot(heart_disease, x = "Cholesterol")
-ggqqplot(heart_disease, x = "Cholesterol", color = "HeartDisease", facet.by = "HeartDisease")
+# ggdensity( )
 ```
 
 ```{r}
-# Run statistical test
+ggdensity(heart_disease, 
+          x = "Cholesterol", 
+          fill = "HeartDisease", 
+          facet.by = "HeartDisease")
+
+ggdensity(heart_disease, 
+          x = "Cholesterol", 
+          fill = "HeartDisease",
+          add = "mean",
+          color = "HeartDisease",
+          palette = "npg")
+```
+
+19. What function **`ggqqplot()`** does?
+
+```{r}
+# ggqqplot( )
+```
+
+```{r}
+ggqqplot(heart_disease, 
+         x = "Cholesterol")
+
+ggqqplot(heart_disease, 
+         x = "Cholesterol", 
+         color = "HeartDisease", 
+         facet.by = "HeartDisease")
+```
+
+20. If you need to run statistical tests to check normality:
+
+```{r}
+# Shapiro-Wilk test
 shapiro.test(heart_disease$Cholesterol)
-ks.test(heart_disease$Cholesterol, "pnorm")
+
+# Kolmogorov-Smirnov test
+ks.test(heart_disease$Cholesterol, y = "pnorm")
 
 # Separately for each group
 heart_disease[, .(W = shapiro.test(Cholesterol)$statistic,
@@ -170,7 +355,21 @@ heart_disease[, .(W = shapiro.test(Cholesterol)$statistic,
 Investigate levels of Cholesterol based on 1) *BloodSugar*, 2) *HeartDisease*, and 3) *ChestPain*.
 
 ```{r}
-# write your solution here
+ggboxplot(heart_disease, x = "BloodSugar", y = "Cholesterol", fill = "BloodSugar") +
+  stat_compare_means(method = "t.test")
+
+ggboxplot(heart_disease, x = "HeartDisease", y = "Cholesterol", fill = "HeartDisease") +
+  stat_compare_means()
+
+ggboxplot(heart_disease, x = "ChestPain", y = "Cholesterol", fill = "ChestPain") +
+  stat_compare_means(method = "anova")
+
+ggboxplot(heart_disease, 
+          x = "ChestPain", 
+          y = "Cholesterol", 
+          fill = "HeartDisease",
+          facet.by = "ChestPain",
+          scales = "free") 
 ```
 
 Can you detect any outliers in other variables?
@@ -191,12 +390,6 @@ heart_disease[Cholesterol < mean_Cholesterol - 2 * sd_Cholesterol | Cholesterol 
 ```
 
 ```{r}
-# IQR method - those that are 1.5 x IQR away from 1st or 3rd quartile
-identify_outliers(data = heart_disease, 
-                  variable = "Cholesterol")
-```
-
-```{r}
 # Z-score method (if your data has a normal distribution)
 # A z-score below -3.29 or above 3.29 means you have detected outliers. 
 # This value of 3.29 comes from the fact that 1 observation out of 1000 is out of this interval if the data follow a normal distribution.
@@ -205,50 +398,13 @@ heart_disease[, z_Cholesterol := z_scores]
 heart_disease[abs(z_Cholesterol) > 3.29]
 ```
 
-#### Question:
-
-Check function `scale` and describe what it does.
-
-### Outlier detection using statistical tests
-
-Take into consideration that these tests assume normality of the data.
-
-***The Grubbs test***
-
-It allows to detect whether the highest or lowest value in a dataset is an outlier. It only detects one outlier at a time. It is not appropriate for sample size of 6 or less.
-
-```{r}
-grubbs.test(heart_disease$Cholesterol)
-grubbs.test(heart_disease$Cholesterol, opposite = TRUE)
-```
-
-***Dixon test***
-
-Similar to the Grubbs test, Dixon test is used to test whether a single low or high value is an outlier. So if more than one outliers is suspected, the test has to be performed on these suspected outliers individually. This test is most useful for small sample size (usually n ≤ 25).
-
-```{r, error=TRUE}
-dixon.test(heart_disease$Cholesterol)
-```
-
-It is a good practice to always check the results of the statistical test for outliers against the boxplot to make sure we tested all potential outliers.
-
-If outlier is detected, find and exclude highest value (i.e. outlier) and then repeat the Dixon test on dataset without this outlier.
-
-***Rosner test***
-
-It is used to detect several outliers at once (unlike Grubbs and Dixon test which must be performed iteratively to screen for multiple outliers), and it is designed to avoid the problem of masking, where an outlier that is close in value to another outlier can go undetected. It is most appropriate when the sample size is large (n ≥ 20).
-
-```{r}
-rosnerTest(heart_disease$Cholesterol, k = 1)
-```
-
 ### Checking for correlation patterns
 
 We can first visually inspect correlations by creating scatter plots:
 
 ```{r}
 ggscatter(data = heart_disease, 
-          x = "BloodSugar", 
+          x = "BP", 
           y = "Cholesterol", 
           add = "reg.line")
 ```
@@ -258,8 +414,9 @@ What if you want to do correlation analysis for all available numeric variables?
 ```{r}
 cor_data <- heart_disease[, .SD, .SDcols = is.numeric]
 cor_matrix <- cor(cor_data)
+cor_matrix
 corrplot(cor_matrix, 
-         method = 'square',
+         method = 'square', 
          type = 'upper', 
          diag = FALSE, 
          tl.col = "black")
@@ -277,18 +434,41 @@ Two variables can have **low pairwise correlation**, but still cause multicollin
 
 # PART 2: Statistical analysis
 
-### Categorical data analysis: Chi-square Test
+### Categorical data analysis
 
-To investigate if there is any statistical difference between the groups we use chi-square test for categorical data.
+21. To investigate if there is any statistical difference between the groups we use chi-square test for categorical data.
 
 ```{r}
-chisq.test(table(heart_disease$BloodSugar,
-                 heart_disease$HeartDisease))
+freq_table <- table(heart_disease$BloodSugar, heart_disease$HeartDisease)
+freq_table
+prop.table(freq_table)
+
+# Chi-square test
+chisq.test(freq_table) 
 ```
 
-#### Question:
+22. How can we make some visual representation of this categorical data? Stacked barplot!
 
-How can we make some visual representation of this categorical data? For homework :)
+```{r}
+freq_dt <- as.data.table(freq_table)
+freq_dt
+names(freq_dt)[1:2] <- c("BloodSugar", "HeartDisease")
+freq_dt
+
+ggbarplot(freq_dt, 
+          x = "BloodSugar", 
+          y = "N",
+          fill = "HeartDisease")
+
+# If we want to convert to stacked barplot
+freq_dt[, Percent := round((N / sum(N)) * 100, 2), by = BloodSugar]
+
+ggbarplot(freq_dt, 
+          x = "BloodSugar", 
+          y = "Percent",
+          fill = "HeartDisease",
+          label = TRUE)
+```
 
 ### Numerical data analysis
 
@@ -298,21 +478,37 @@ If the data is normally distributed, we can investigate if there is statistical 
 
 If the data is not normally distributed, we can investigate if there is statistical difference between groups using Mann-Whitney U test (if we compare two groups) or Kruskal-Wallis test (if we compare more than two groups).
 
-If you are working with paired data (same individuals measured more than once, e.g. before or after the treatment, several different time points), we need to use paired versions of all the above mentioned tests (usually by adding parameter "paired = TRUE" in your statistical test functions).
+If you are working with paired data (same individuals measured more than once, e.g. before or after the treatment, several different time points), we need to use paired versions of all the above mentioned tests (usually by adding parameter “paired = TRUE” in your statistical test functions).
 
-#### Task:
-
-Perform statistical test to check data normality and visualize it.
+21. Let's first investigate levels of ***Cholesterol*** based on ***HeartDisease***.
 
 ```{r}
-# write your solution here
+ggboxplot(heart_disease, 
+          x = "HeartDisease", 
+          y = "Cholesterol")
+
+ggboxplot(heart_disease, 
+          x = "HeartDisease", 
+          y = "Cholesterol", 
+          fill = "HeartDisease") 
+
+ggboxplot(heart_disease, 
+          x = "HeartDisease", 
+          y = "Cholesterol", 
+          fill = "Sex") 
+
+ggboxplot(heart_disease, 
+          x = "HeartDisease", 
+          y = "Cholesterol", 
+          fill = "HeartDisease",
+          facet.by = "Sex") 
 ```
 
-Let's run some statistical tests - two groups comparison:
+22. How to investigate if there is a statistical difference in means between the two groups of ***HeartDisease***?
 
 ```{r}
-t.test(Cholesterol ~ BloodSugar, 
-       data = heart_disease)
+# Two groups comparison
+t.test(Cholesterol ~ HeartDisease, data = heart_disease)
 ```
 
 ::: callout-important
@@ -324,7 +520,7 @@ If you want to perform the **Student's t-test** (i.e. assuming equal variances),
 
 How to check equal variance? Use F-test:
 
-var.test(Cholesterol \~ BloodSugar, data = heart_disease)
+var.test(Cholesterol \~ HeartDisease, data = heart_disease)
 
 -   **p \< 0.05** Variances are significantly different (don't assume equal variances)
 
@@ -332,117 +528,300 @@ var.test(Cholesterol \~ BloodSugar, data = heart_disease)
 :::
 
 ```{r}
-t.test(Cholesterol ~ BloodSugar, 
-       data = heart_disease, var.equal = TRUE)
-wilcox.test(Cholesterol ~ BloodSugar, 
-            data = heart_disease)
+t.test(Cholesterol ~ HeartDisease, data = heart_disease, var.equal = TRUE) 
 
-ggboxplot(heart_disease, 
-          x = "BloodSugar", 
-          y = "Cholesterol", 
-          fill = "BloodSugar")
+# Is there any difference?
+wilcox.test(Cholesterol ~ BloodSugar, data = heart_disease)  
 ```
 
-And now for some 2+ groups:
+23. Can we add outputs of statistical tests directly to boxplots? Yes! Power of **`ggpubr`** package :)
 
 ```{r}
-summary(aov(Cholesterol ~ ChestPain, 
-            data = heart_disease))
-kruskal.test(Cholesterol ~ ChestPain, 
-             data = heart_disease)
-
 ggboxplot(heart_disease, 
-          x = "ChestPain", 
+          x = "HeartDisease", 
           y = "Cholesterol", 
-          fill = "ChestPain")
-
-ggboxplot(heart_disease, 
-          x = "ChestPain", 
-          y = "Cholesterol", 
-          fill = "ChestPain") + 
+          fill = "HeartDisease") +
   stat_compare_means()
+
+ggboxplot(heart_disease, 
+          x = "HeartDisease", 
+          y = "Cholesterol", 
+          fill = "HeartDisease") +
+  stat_compare_means(method = "t.test")
+
+
+ggboxplot(heart_disease, 
+          x = "HeartDisease", 
+          y = "Cholesterol", 
+          fill = "HeartDisease",
+          facet.by = "Sex") +
+  stat_compare_means(method = "t.test")
 ```
 
-#### Question:
+```{r}
+# For fully customized plot
+p <- ggboxplot(heart_disease, 
+          x = "HeartDisease", 
+          y = "Cholesterol", 
+          facet.by = "Sex",
+          add = "jitter",
+          add.params = list(size = 0.8,           
+                            width = 0.2,       
+                            alpha = 0.6),
+          color = "HeartDisease") +
+  stat_compare_means(method = "t.test", 
+                     label = "p.signif", # or "p.format"
+                     label.y = 500, 
+                     label.x = 1.5) +
+  theme(legend.position = "right",
+        axis.title = element_text(face = "bold", size = 12),
+        strip.text = element_text(face = "bold", size = 16))
 
-What is mandatory next step after anova?
+p
+```
+
+24. If you want to save any figure we have created (it will be saved in your working directory):
 
 ```{r}
-TukeyHSD(aov(Cholesterol ~ ChestPain, 
-             data = heart_disease))
+ggsave(plot = p, 
+       filename = "boxplot_cholesterol_heartdisease.png",
+       dpi = 300, 
+       units = "in", 
+       width = 10, 
+       height = 4)
+```
+
+25. How to investigate if there is a statistical difference in means between the four groups of ***ChestPain***?
+
+```{r}
+# More than 2 groups to compare 
+anova_result <- aov(Cholesterol ~ ChestPain, data = heart_disease)  
+anova_result 
+summary(anova_result)   
+
+# Is there any difference? 
+kruskal.test(Cholesterol ~ ChestPain, data = heart_disease)    
+
+# How to visualize this? 
+ggboxplot(heart_disease,            
+          x = "ChestPain",            
+          y = "Cholesterol",            
+          fill = "ChestPain") +   
+  stat_compare_means(method = "anova")
+```
+
+26. What is mandatory next step after anova?
+
+```{r}
+# Post-hoc test
+TukeyHSD(anova_result) 
+plot(TukeyHSD(anova_result))  
+
+# How to visualize this with ggpubr? 
+ggboxplot(heart_disease,            
+          x = "ChestPain",            
+          y = "Cholesterol",            
+          fill = "ChestPain") +   
+  stat_compare_means(method = "anova", label.y = 800) +   
+  stat_compare_means(method = "t.test",                      
+                     label = "p.signif",                      
+                     comparisons = list(c("Typical angina", "Asymptomatic"),                                         
+                                        c("Typical angina", "Non-anginal pain"),                                         
+                                        c("Typical angina", "Atypical angina"),                                         
+                                        c("Non-anginal pain", "Asymptomatic"),                                         
+                                        c("Atypical angina", "Asymptomatic"),                                         
+                                        c("Non-anginal pain", "Atypical angina")))
 ```
 
 ### Correlation analysis
 
 We can run correlations to assess how two variables are associated with one another. There is no direction here. Coefficient of correlation can go from -1 (very negative correlation) to 1 (very positive correlation).
 
-#### Task:
-
-We learned how to do basic correlation analysis, but if we want to check correlations between all numerical variables & get the statistical significance, we can use function rcorr from package Hmisc. Try it out!
+27. We can first visually inspect correlations by creating scatter plots. Visualize the relationship between ***Cholesterol*** and ***BP*** (for both sexes).
 
 ```{r}
-# write your solution here
+ggscatter(data = heart_disease, 
+          x = "BP", 
+          y = "Cholesterol")
+
+ggscatter(data = heart_disease, 
+          x = "BP", 
+          y = "Cholesterol",
+          color = "Sex")
+
+ggscatter(data = heart_disease, 
+          x = "BP", 
+          y = "Cholesterol",
+          add = "reg.line")
+
+ggscatter(data = heart_disease, 
+          x = "BP", 
+          y = "Cholesterol",
+          color = "Sex",
+          add = "reg.line")
+
+ggscatter(data = heart_disease, 
+          x = "BP", 
+          y = "Cholesterol",
+          color = "Sex",
+          add = "reg.line",
+          facet.by = "Sex")
 ```
 
-#### Task:
-
-How can we improve our `corrplot` to add statistical significance?
+28. What if you want to do correlation analysis for all available numeric variables?
 
 ```{r}
-# write your solution here
+cor_data <- heart_disease[, .SD, .SDcols = is.numeric]
+cor_matrix <- cor(cor_data)
+cor_matrix
+
+# Visualize with corrplot
+corrplot(cor_matrix, 
+         method = "color", 
+         addgrid.col = "black",
+         type = "upper", 
+         diag = FALSE, 
+         tl.col = "black")
+```
+
+29. We learned how to do basic correlation analysis, but if we want to check correlations between all numerical variables & get the statistical significance, we can use function **`rcorr`** from package **`Hmisc`**. Try it out!
+
+```{r}
+# Extract only numerical variables and calculate Pearson's correlation coefficient
+advanced_cor <- rcorr(as.matrix(heart_disease[, .SD, .SDcols = is.numeric]))
+head(advanced_cor)
+```
+
+30. How can we improve our **`corrplot`** to add statistical significance?
+
+```{r}
+# Highlight non-significant ones
+corrplot(advanced_cor$r, 
+         method = "color", 
+         addgrid.col = "black",
+         type = "upper", 
+         diag = FALSE, 
+         tl.col = "black", 
+         p.mat = advanced_cor$P, 
+         sig.level = 0.05)
+
+# Highlight significant ones
+corrplot(advanced_cor$r, 
+         method = "color", 
+         addgrid.col = "black",
+         type = "upper", 
+         diag = FALSE, 
+         tl.col = "black", 
+         p.mat = advanced_cor$P, 
+         insig = "label_sig",
+         sig.level = 0.05)
 ```
 
 ### Regression models
 
 We use linear regression models when our dependent variable is numerical, and logistic regression models when we have binary categorical dependent variable.
 
-```{r}
-# Logistic regression
-#heart_disease[, BloodSugar := ifelse(BloodSugar == "Yes", 1, 0)]
+31. Let's check how to perform linear regression with single predictor:
 
-model1 <- glm(BloodSugar ~ HeartDisease, 
-              data = heart_disease,
-              family = "binomial")
+```{r}
+model1 <- lm(Cholesterol ~ BP, data = heart_disease)
+model1
 summary(model1)
+plot(model1)
+shapiro.test(residuals(model1))
 ```
 
-::: callout-important
-If we **did not manually create a binary variable** `BloodSugar`, and we used the factor `BloodSugar` (e.g. `Yes`/`No`) in the regression model, R will **automatically choose a reference level** based on the **alphabetical order** of the factor levels **unless you specify otherwise**. The first level alphabetically becomes the **reference category** and is coded as `0`, and the other as `1`.
-:::
+32. What if we want to include all predictors?
 
 ```{r}
-# Linear regression
-model2 <- lm(Cholesterol ~ HeartDisease,
-             data = heart_disease)
+model2 <- lm(Cholesterol ~ BP + MaximumHR + Age, data = heart_disease)
 summary(model2)
 ```
 
-#### Task:
-
-Perform now a multivariate regressions:
+33. To assess multicollinearity (a situation in regression where **two or more predictor variables are highly linearly related**, making it difficult to estimate their individual effects reliably), we need to check the Variance Inflation Factor (VIF):
 
 ```{r}
-# write your solution here
-```
-
-To properly assess multicollinearity, we need to check the Variance Inflation Factor (VIF) which is a proper diagnostic tool.
-
-```{r}
-# Multivariable linear regression
-model_multi <- lm(Cholesterol ~ BP + MaximumHR,
-                  data = heart_disease)
-summary(model_multi)
-
-# Calculate VIF
-vif(model_multi)
+vif(model2)
 ```
 
 What is the interpretation?
 
--   there are no colinear variables in our model.
+**There are no colinear variables in our model.**
 
 **VIF ≈ 1**: No multicollinearity
 
 **VIF \> 5**: Moderate multicollinearity (can be a concern)
 
 **VIF \> 10**: High multicollinearity (serious concern)
+
+34. What if we want to do logistic regression?
+
+```{r, error=TRUE}
+model3 <- glm(HeartDisease ~ Cholesterol, data = heart_disease, family = "binomial")
+```
+
+```{r}
+# For logistic regression, our outcome variable needs to have values 0 (control) or 1 (case)
+heart_disease[, HeartDisease := ifelse(HeartDisease == "Yes", 1, 0)]
+
+model3 <- glm(HeartDisease ~ Cholesterol, data = heart_disease, family = "binomial")
+model3
+summary(model3)
+```
+
+::: callout-important
+R will **automatically choose a reference level** based on the **alphabetical / numerical order** of the factor levels **unless you specify otherwise**. The first level alphabetically becomes the **reference category** and is coded as `0`, and the other as `1`.
+:::
+
+35. Perform now a multivariate logistic regression:
+
+```{r}
+model4 <- glm(HeartDisease ~ ., data = heart_disease, family = "binomial")
+summary(model4)
+```
+
+36. How to convert to odds ratios (OR) with 95% confidence interval (CI)?
+
+```{r}
+exp(cbind(OR = coef(model4), confint(model4)))
+```
+
+37. In order to get a nicer human-readable format of the regression output you can use functions from **`tidy`** and **`kabelExtra`** packages:
+
+```{r}
+tidy(model4) %>%
+  kable(digits = 3, caption = "Summary") %>%
+  kable_styling(full_width = FALSE, position = "center")
+```
+
+```{r}
+# Extract tidy output as data.table
+res_dt <- as.data.table(tidy(model4, conf.int = TRUE, exponentiate = TRUE))
+
+# Select and rename columns
+res_dt <- res_dt[, .(term, 
+                     OR = estimate, 
+                     CI_low = conf.low, 
+                     CI_high = conf.high, 
+                     p_value = p.value)]
+
+# Potentially remove intercept
+res_dt <- res_dt[term != "(Intercept)"]
+
+res_dt
+
+# Nicer output
+kable(res_dt, 
+      digits = 3, 
+      caption = "Odds Ratios with 95% Confidence Intervals") %>%
+  kable_styling(full_width = FALSE, 
+                position = "center")
+```
+
+38. If you want to save this nice output to an Excel file (it will be saved in your working directory):
+
+```{r}
+write.xlsx(res_dt, file = "model4_odds_ratios.xlsx", 
+           sheetName = "OR_CI", 
+           rowNames = FALSE)
+```
