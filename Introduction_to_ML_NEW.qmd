@@ -29,21 +29,15 @@ options(repos = c(CRAN = "https://cloud.r-project.org"))
 
 vec_pkgs <- c(
   "data.table", "ggplot2", "ggpubr", "corrplot", "Hmisc",
-  "caret", "MASS", "factoextra", "Boruta",
-  "broom", "kableExtra", "pROC"
+  "caret", "MASS", "factoextra", "Boruta", "pROC", "randomForest",
+  "broom", "kableExtra", "kernlab", "knitr", "magrittr"
 )
 
 for (pkgs in vec_pkgs) {
   if (!require(pkgs, character.only = TRUE)) install.packages(pkgs)
   library(pkgs, character.only = TRUE)
 }
-```
 
-**`set.seed()`** in R sets the random number generator seed, which ensures that any random operations (like splitting data into training/test sets, random sampling, cross-validation folds) are reproducible.
-
-When you perform these tasks they involve randomness. Without set.seed(), the results would change every time you run the code. By setting a seed, you ensure that the same random split happens every time, and that others can reproduce your results exactly.
-
-```{r}
 # Set seed for reproducibility
 set.seed(12345)
 ```
@@ -68,49 +62,38 @@ Remember how your data looks like:
 
 ```{r}
 str(heart_disease)
-head(heart_disease)
-summary(heart_disease)
-table(heart_disease$HeartDisease)
 ```
 
 ## Convert categorical variables to factor
 
 ```{r}
-heart_disease[, Sex := as.factor(Sex)]
-heart_disease[, ChestPain := as.factor(ChestPain)]
 heart_disease[, BloodSugar := as.factor(BloodSugar)]
-heart_disease[, ExerciseInducedAngina := as.factor(ExerciseInducedAngina)]
-heart_disease[, HeartDisease := as.factor(HeartDisease)]
-
+heart_disease[, (names(.SD)) := lapply(.SD, as.factor),
+              .SDcols = is.character]
 str(heart_disease)
 ```
 
-## Evaluate correlation patterns
+## Check missing values
 
 ```{r}
-# Calculate Pearson's correlation coefficient
-cor_matrix <- rcorr(as.matrix(heart_disease[, .SD, .SDcols = is.numeric]))
+# Numerical data may be imported as character if missing values are encoded as text
+heart_disease[, (names(.SD)) := lapply(.SD, as.numeric),
+              .SDcols = is.integer]
+str(heart_disease)
 
-# Plot corrplot to evaluate correlation patterns among the data
-corrplot(cor_matrix$r, 
-         method = 'color', 
-         type = 'upper', 
-         diag = FALSE, 
-         tl.col = "black", 
-         p.mat = cor_matrix$P, 
-         insig = "label_sig", 
-         sig.level = 0.05)
+# Check if missing data exists
+colSums(is.na(heart_disease))
 ```
+
+Complete-case analysis can reduce sample size and introduce bias if missingness is systematic. In a predictive study, imputation is often preferable and must be fitted within training folds. .
 
 ## Data scaling
 
-Before fitting any machine learning model, scaling of the dataset needs to be performed. Usually, all algorithms are sensitive to variables that have incomparable units, leading to misleading results.
+Scaling is particularly important for distance-based algorithms such as K-means and KNN, and for PCA and SVM. Tree-based models such as Random Forest generally do not require scaling.
 
-To avoid this problem (because all variables should be treated equally), the variables need to be transformed to be on a similar scale which allows them to be compared correctly using the distance metric.
+Standardization subtracts the mean and divides by the standard deviation, producing features with mean 0 and standard deviation 1. Comparable scales do not imply equal predictive importance. Standardization is sensitive to outliers.
 
-The most popular method for that is standardization, which consists in subtracting the average value from the feature value and then dividing it by its standard deviation. This technique will allow obtaining features with a mean of 0 and a deviation of 1.
-
-Standardization is often used as a pre-processing step in machine learning to make sure that all the variables have the same scale and same importance in the model. Standardization is not sensitive to outliers.
+Here we scale numerical predictors for exploratory unsupervised analysis only. For supervised learning, preprocessing must be estimated on training data (within each cross-validation fold).
 
 In R, standardization can be done with the `scale()` function.
 
@@ -125,18 +108,6 @@ heart_disease_scaled <- scale(heart_disease[, .SD, .SDcols = is.numeric])
 summary(heart_disease_scaled)
 ```
 
-**QUESTION:** How many patients with HeartDisease are in the dataset? Visualize the results.
-
-```{r}
-# Write your solution here
-```
-
-**QUESTION:** Do both groups of patients have similar `BP`? Investigate this using both visualization and statistical testing.
-
-```{r}
-# Write your solution here
-```
-
 # Part 1: Unsupervised learning
 
 Main categories of unsupervised learning are:
@@ -146,6 +117,8 @@ Main categories of unsupervised learning are:
 -   Dimensionality reduction which aims to decrease the number of features to describe an observation while preserving its essential structure and characteristics
 
 ## PCA analysis
+
+PCA constructs orthogonal linear combinations of the original features. PC1 explains the largest possible variance, and subsequent components explain progressively less variance. Scores describe samples; loadings describe the contribution and direction of original features. Coloring scores by diagnosis after PCA does not use diagnosis to fit PCA. Separation is exploratory, not proof of predictive performance.
 
 ```{r}
 # Run PCA
@@ -167,6 +140,8 @@ summary(pca_result)
 
 ## K-means clustering
 
+K-means assigns observations to the nearest centroid and updates centroids until convergence. It minimizes within-cluster squared Euclidean distances. Multiple random starts reduce sensitivity to initialization. Cluster numbers are arbitrary and do not directly correspond to disease labels.
+
 ```{r}
 km.out_initial <- kmeans(heart_disease_scaled, 
                          centers = 2,
@@ -177,12 +152,20 @@ km.out_initial
 km.out_initial$size
 ```
 
+-   **Within-cluster sum of squares (WSS):** Measures the sum of squared distances between observations and their corresponding cluster centroid. Lower values indicate lower within-cluster dispersion. However, WSS also depends on the number of observations within each cluster.
+
+-   **Between-cluster sum of squares (BSS):** Measures the variability attributable to differences between cluster centroids.
+
+-   **Total sum of squares (TSS):** Represents the total variability in the dataset, where TSS = WSS + BSS.
+
+-   **BSS/TSS ratio:** Represents the proportion of total variability explained by the clustering solution. Higher values indicate that a larger proportion of variability is attributable to differences between clusters, but this ratio generally increases with the number of clusters.
+
 ::: callout-important
 ***How to select for optimal number of clusters?***
 
 When you run k-means clustering with different values of k (e.g., from 1 to 10), the algorithm calculates a value called **Total Within-Cluster Sum of Squares (WSS)** - it measures how compact the clusters are (i.e. how close data points are to their assigned cluster centers).
 
-As k increases, WSS decreases because more clusters mean smaller, tighter groups. But adding more clusters always reduces WSS and at some point, the benefit becomes marginal.
+As k increases, the optimal WSS cannot increase because more clusters mean smaller, tighter groups. But adding more clusters always reduces WSS and at some point, the benefit becomes marginal.
 
 For visual representation of this we can run Elbow plot and find a point where the rate of decrease sharply changes - that elbow suggests an optimal balance.
 :::
@@ -199,8 +182,7 @@ Let's visualize our K-means clusters:
 ```{r}
 # Combine K-means and original label
 kmeans_df <- cbind(heart_disease, 
-                   cluster = as.factor(km.out_initial$cluster)
-                   )
+                   cluster = as.factor(km.out_initial$cluster))
 
 # How well did k-means clustering do in comparison with known groups?
 table(kmeans_df$cluster, kmeans_df$HeartDisease)
@@ -220,15 +202,25 @@ fviz_pca_ind(prcomp(heart_disease_scaled),
 
 ## Hierarchical clustering
 
-This is an alternative to k-means clustering, with big advantage that it does not require pre-selection of the number of clusters to obtain in the end.
+Hierarchical clustering progressively merges groups based on a distance and linkage criterion. Complete linkage uses the largest pairwise distance between two groups. A dendrogram displays the hierarchy; the number of clusters can be chosen afterwards by cutting the tree.
 
 ```{r}
-# Calculate clusters based on default distance metrics - evaluate others!
-hclust_result <- hclust(dist(heart_disease_scaled), 
+# Calculate clusters based on default distance metrics
+hclust_result_complete <- hclust(dist(heart_disease_scaled), 
                         method = "complete")
 
 # Create dendogram
-plot(hclust_result)
+plot(hclust_result_complete)
+rect.hclust(hclust_result_complete, k = 2, border = 2:3)
+table(cutree(hclust_result_complete, k = 2), kmeans_df$cluster)
+
+
+# Try Ward D2 method
+hclust_result_wardD2 <- hclust(dist(heart_disease_scaled), 
+                        method = "ward.D2")
+plot(hclust_result_wardD2)
+rect.hclust(hclust_result_wardD2, k = 2, border = 2:3)
+table(cutree(hclust_result_wardD2, k = 2), kmeans_df$cluster)
 ```
 
 For improved visualizations please examine [here](https://www.sthda.com/english/wiki/beautiful-dendrogram-visualizations-in-r-5-must-known-methods-unsupervised-machine-learning?title=beautiful-dendrogram-visualizations-in-r-5-must-known-methods-unsupervised-machine-learning) (strongly recommended):
@@ -244,8 +236,6 @@ First, we'll use the caret library to split the dataset into training and testin
 By splitting the data, you ensure that your model is trained and tested on different data, which helps in evaluating its real-world performance.
 
 ```{r}
-heart_disease <- as.data.frame(heart_disease)
-
 # Splitting data into training and testing sets 
 trainIndex <- createDataPartition(heart_disease$HeartDisease,                                    
                                   p = 0.7,                                    
@@ -264,9 +254,13 @@ table(testData$HeartDisease)
 
 ## Feature selection
 
+Feature selection uses the training set only. The test set must remain independent of model development. If selected features are used in cross-validation, selection must be repeated inside each training fold to obtain an honest CV estimate.
+
 When we have huge number of predictors we want to first reduce the number of features. With that we can: Improve model performance - irrelevant or redundant variables can confuse the model, causing overfitting. Reduce overfitting - models trained on too many features may fit noise instead of signal. Speed up training - important for complex models or large datasets. Improve model interpretability - fewer variables make it easier to understand and explain the model's decisions. Avoid multicollinearity - helps remove such redundant variables.
 
 ### Feature selection with stepwise regression model
+
+AIC balances model fit against complexity (AIC = -2 log-likelihood + 2 times the number of parameters). Lower AIC is preferred. Backward selection starts with all predictors; forward selection starts with an intercept-only model. Bidirectional selection allows both additions and removals. AIC selection is not a test of individual statistical significance.
 
 ```{r}
 # Full model
@@ -284,21 +278,24 @@ tidy(full_model) %>%
 step_model_back <- stepAIC(full_model, 
                            direction = "backward", 
                            trace = FALSE)
-selected_vars_back <- names(coef(step_model_back))[-1]
+selected_vars_back <- attr(terms(step_model_back), "term.labels")
 selected_vars_back
 
 # Perform forward selection & select variables
-step_model_for <- stepAIC(full_model, 
+null_model <- glm(HeartDisease ~ 1, data = trainData, family = binomial)
+step_model_for <- stepAIC(null_model,
+                          scope = list(lower = formula(null_model),
+                                       upper = formula(full_model)), 
                           direction = "forward",
                           trace = FALSE)
-selected_vars_for <- names(coef(step_model_for))[-1]
+selected_vars_for <- attr(terms(step_model_for), "term.labels")
 selected_vars_for
 
 # Perform both selection & select variables
 step_model_both <- stepAIC(full_model,
                            direction = "both", 
                            trace = FALSE)
-selected_vars_both <- names(coef(step_model_both))[-1]
+selected_vars_both <- attr(terms(step_model_both), "term.labels")
 selected_vars_both
 ```
 
@@ -308,7 +305,7 @@ selected_vars_both
 
 It gives a robust, data-driven way to filter out noise and works well with non-linear relationships.
 
-Unlike stepwise methods, it respects feature interactions.
+Random forests can capture nonlinear relationships and interactions, although Boruta does not guarantee that every interaction will be detected. Boruta aims to identify all relevant features, rather than the smallest predictive subset.
 
 ```{r}
 # Run Boruta
@@ -322,18 +319,17 @@ selected_var <- getSelectedAttributes(model_boruta)
 
 # Resolve tentative features (if any)
 final_boruta <- TentativeRoughFix(model_boruta)
-getSelectedAttributes(final_boruta)
+final_boruta <- getSelectedAttributes(final_boruta)
 ```
 
-**QUESTION:** Visualize the data with PCA on the full dataset (before splitting the data) using only the most significant features selected from backward selection.
+**QUESTION:** Visualize the full dataset with PCA using features selected by Boruta selection on the training set. This is a supervised-informed exploratory visualization, not independent evidence of separation. Do not use it to choose the final predictive model.
 
 ```{r}
 # Select only the best features and standardize
-var_new <- intersect(selected_vars_back, names(heart_disease))
-top_vars <- heart_disease[, var_new]
+top_vars <- model.matrix(reformulate(final_boruta), data = heart_disease)[, -1, drop = FALSE]
 top_vars <- scale(top_vars)
 
-# Perform k-means on all features
+# Perform k-means on top_vars (Boruta-selected features)
 fviz_nbclust(top_vars, 
              kmeans, 
              method = "wss")
@@ -342,8 +338,7 @@ km_all <- kmeans(top_vars, centers = 2)
 
 # Combine K-means and original label
 kmeans_df <- cbind(heart_disease, 
-                   cluster = as.factor(km_all$cluster)
-                   )
+                   cluster = as.factor(km_all$cluster))
 
 # How well did k-means clustering do in comparison with known groups?
 table(kmeans_df$cluster, kmeans_df$HeartDisease)
@@ -377,24 +372,9 @@ ggplot(pca_df, aes(PC1, PC2, col = disease, shape=kmeans_res)) +
 
 ## Feature scaling
 
-Feature scaling is an important step to ensure that all data points are on a similar scale. This is especially important for algorithms that use distance measurements (e.g., K-Nearest Neighbors).
+For supervised learning, we keep `trainData` and `testData` unscaled. We pass `preProcess = c("center", "scale")` to `caret::train()` for algorithms that need scaling. Caret estimates these parameters within each resampling training fold and applies them to the corresponding validation fold. The final model uses parameters estimated from the entire training set. Random Forest does not need this step.
 
-We'll normalize (center and scale) the features using the `preProcess` function from the caret library. `preProcess` computes scaling parameters predict applies scaling to the data
-
-```{r}
-# Feature scaling (excluding factor columns)
-numericColumns <- names(trainData)[sapply(trainData, is.numeric)]
-
-preProcValues <- preProcess(trainData[, numericColumns], method = c("center", "scale"))
-
-trainData[, numericColumns] <- predict(preProcValues, 
-                                       trainData[, numericColumns])
-
-testData[, numericColumns] <- predict(preProcValues, 
-                                      testData[, numericColumns])
-```
-
-## Building and evaluating models based on selected most significant features
+## Building and evaluating models
 
 ### Train a logistic regression model
 
@@ -402,12 +382,13 @@ testData[, numericColumns] <- predict(preProcValues,
 glm_model <- train(HeartDisease ~ ., 
                    data = trainData, 
                    method = "glm", 
-                   family = "binomial")
+                   family = "binomial",
+                   trControl = trainControl(method = "none"))
 glm_model
 summary(glm_model)
 ```
 
--   **Accuracy:** This measures the proportion of correct predictions made by the model out of all predictions. For example, an accuracy of 0.76 means the model correctly predicted 77% of the cases.
+-   **Accuracy:** This measures the proportion of correct predictions made by the model out of all predictions. For example, an accuracy of 0.76 means the model correctly predicted 76% of the cases.
 
 -   **Kappa:** This adjusts the accuracy to account for the possibility of the agreement occurring by chance. A Kappa value of 1 indicates perfect agreement, while 0 means the agreement is no better than random guessing.
 
@@ -418,7 +399,7 @@ summary(glm_model)
 predictions <- predict(glm_model, testData)
 
 # Evaluating the model
-confusion <- confusionMatrix(predictions, testData$HeartDisease)
+confusion <- confusionMatrix(predictions, testData$HeartDisease, positive = "Yes")
 print(confusion)
 ```
 
@@ -432,7 +413,9 @@ A confusion matrix is a table that is often used to describe the performance of 
 
 -   False Negatives (FN): The number of incorrect negative predictions (also known as Type II errors).
 
-### Visual inspection of model and the importance of different features
+### Visual inspection of model coefficients
+
+Coefficients represent changes in log-odds per unit increase or relative to a reference category. Their magnitudes are not directly comparable as feature importance when predictors have different units.
 
 ```{r}
 # Visualizing the logistic regression coefficients
@@ -444,7 +427,7 @@ scatter_plot <- ggplot(coef_df, aes(x = reorder(Variable, Estimate), y = Estimat
   geom_bar(stat = 'identity') +
   coord_flip() +
   theme_light() +
-  labs(title = "Variable Importance (Logistic Regression)",
+  labs(title = "Logistic regression coefficients (log-odds)",
        x = "Variables",
        y = "Estimate")
 scatter_plot
@@ -452,22 +435,20 @@ scatter_plot
 
 ### Model generalization and validation through cross-validation
 
-Cross-validation is a technique used to evaluate how well your model generalizes to unseen data by splitting the dataset into multiple subsets or "folds". The model is trained on a portion of the data and validated on the remaining part, rotating through the folds to get a comprehensive performance metric. This helps ensure that your model isn't just fitting noise in your training data but can perform well on independent datasets. It reduces the risk of overfitting and provides a more reliable estimate of model performance.
-
--   Model Reliability - cross-validation helps you gauge the reliability of your model by testing it on different subsets of your data. This way, you reduce the risk of overfitting and ensure that your model has good performance across various datasets.
-
--   Performance Metrics - it provides you with more robust performance metrics by averaging the results from different folds. This gives you a better understanding of your model's capabilities.
-
--   Real-World Readiness - in the real world, the data your model encounters can vary. Cross-validation ensures that your model is not just tailored to one specific dataset but is generalized for better real-world application.
+Cross-validation estimates generalization by repeatedly fitting models on training folds and evaluating them on held-out validation folds. It helps select models and hyperparameters but does not itself prevent overfitting. Repeated 10-fold CV averages performance across several partitions. We use identical folds for all candidate models so their results are comparable. The independent test set is reserved for final evaluation; intermediate test examples below are demonstrations, not selection criteria.
 
 ```{r}
-# Basic parameter tuning
+# Shared resampling splits
+set.seed(12345)
+cvIndex <- createMultiFolds(trainData$HeartDisease, k = 10, times = 10)
 fitControl <- trainControl(
   ## 10-fold CV
   method = "repeatedcv",
   number = 10,
   ## repeated ten times
-  repeats = 10)
+  repeats = 10,
+  index = cvIndex,
+  classProbs = TRUE)
 ```
 
 ```{r}
@@ -488,34 +469,30 @@ predictions_2 <- predict(glm_model_2, testData)
 
 # Evaluating the model
 confusion_2 <- confusionMatrix(predictions_2,
-                               testData$HeartDisease)
+                               testData$HeartDisease, positive = "Yes")
 print(confusion_2)
 ```
 
-**What if we choose only backward selected features?**
+**What if we choose only Boruta selected features?**
 
 ```{r}
-# Select correct column names
-matching_cols <- names(heart_disease)[
-  sapply(names(heart_disease), function(x) any(grepl(paste0("^", x), selected_vars_back)))
-]
-matching_cols
+# Fit the selected model on the training set only.
+# Selection was performed on the full training set, so we do not report
+# ordinary CV on these preselected variables as an unbiased estimate.
 
-# Create a model
-glm_model_back <- train(HeartDisease ~ ., 
-                          data = trainData[, c("HeartDisease", matching_cols)], 
-                          method = "glm", 
-                          family = "binomial", 
-                          metric = "Accuracy", 
-                          trControl = fitControl)
-glm_model_back
-summary(glm_model_back)
+glm_model_boruta <- train(HeartDisease ~ .,
+                        data = trainData[, c("HeartDisease", final_boruta), with = FALSE],
+                        method = "glm",
+                        family = "binomial",
+                        trControl = trainControl(method = "none"))
+glm_model_boruta
+summary(glm_model_boruta)
 
 # Making predictions
-predictions_back <- predict(glm_model_back, testData)
+predictions_back <- predict(glm_model_boruta, testData)
 
 # Evaluating the model
-confusion_back <- confusionMatrix(predictions_back, testData$HeartDisease)
+confusion_back <- confusionMatrix(predictions_back, testData$HeartDisease, positive = "Yes")
 print(confusion_back)
 ```
 
@@ -525,53 +502,113 @@ Find out how to plot AUC (Area Under the Curve) for your test data. AUC represen
 
 ```{r}
 # Get predicted probabilities for the positive class (e.g. "Yes")
-test_probs <- predict(glm_model_back,
+test_probs <- predict(glm_model_boruta,
                       newdata = testData,
                       type = "prob")[, "Yes"]
 test_labels <- testData$HeartDisease
 
 # Compute ROC
-roc_test <- roc(test_labels, test_probs)
+roc_test <- roc(test_labels, test_probs, levels = c("No", "Yes"), direction = "<")
 
 # Plot ROC
-plot(roc_test, col = "blue", lwd = 2, main = "ROC Curve - Training")
+plot(roc_test, col = "blue", lwd = 2, main = "ROC Curve - Test dataset")
 text(0.6, 0.2, paste("AUC =", round(auc(roc_test), 3)), col = "black")
 ```
 
-### TASK:
+### Additional models: SVM, Random Forest and KNN
 
-Try repeating the same steps for another method - **Random** forest (method = "rf").
+We now use all predictors and the same cross-validation folds as `glm_model_2`. Accuracy is the tuning metric, as in the original logistic regression example. For imbalanced classes, sensitivity, specificity and AUC should also be considered.
 
-Check all the possible models [here](https://topepo.github.io/caret/train-models-by-tag.html).
+#### Support Vector Machine (SVM)
 
-1.  Train the chosen model on the **training dataset**.
+SVM seeks a decision boundary with a large margin between classes. A radial kernel allows nonlinear boundaries. `C` controls the penalty for classification errors and `sigma` controls the radial kernel width. Scaling is important.
 
-    ```{r}
-    # Write your solution here
-    ```
+```{r}
+set.seed(12345)
+svm_model <- train(HeartDisease ~ ., data = trainData,
+                   method = "svmRadial", preProcess = c("center", "scale"),
+                   metric = "Accuracy", trControl = fitControl,
+                   tuneLength = 3)
+svm_model
+```
 
-2.  What is the model's accuracy on the training data?
+#### Random Forest (RF)
 
-    ```{r}
-    # Write your solution here
-    ```
+Random Forest combines many decision trees trained on bootstrap samples, considering a random subset of predictors at each split. `mtry` is the number of candidate predictors at a split. The model captures nonlinear relationships without requiring scaling.
 
-3.  Plot the ROC curve and report the AUC for the training set.
+```{r}
+set.seed(12345)
+rf_model <- train(HeartDisease ~ ., data = trainData,
+                  method = "rf", metric = "Accuracy",
+                  trControl = fitControl, tuneLength = 3, ntree = 500)
+rf_model
+```
 
-    ```{r}
-    # Write your solution here
-    ```
+#### K-Nearest Neighbors (KNN)
 
-4.  Now evaluate the model on the **test dataset**. What is the accuracy on the test set?
+KNN predicts a class from the majority class among the k nearest training observations. Small k can fit noise, whereas large k can smooth away useful patterns. Scaling is essential for meaningful distances.
 
-    ```{r}
-    # Write your solution here
-    ```
+```{r}
+set.seed(12345)
+knn_model <- train(HeartDisease ~ ., data = trainData,
+                   method = "knn", preProcess = c("center", "scale"),
+                   metric = "Accuracy", trControl = fitControl,
+                   tuneGrid = data.frame(k = c(3, 5, 7, 9, 11)))
+knn_model
+```
 
-5.  Plot the ROC curve and report the AUC for the test set.
+### Compare models using cross-validation
 
-    ```{r}
-    # Write your solution here
-    ```
+```{r}
+models <- list(Logistic = glm_model_2, SVM = svm_model,
+               RF = rf_model, KNN = knn_model)
+cv_results <- resamples(models)
+summary(cv_results)
+bwplot(cv_results, metric = "Accuracy")
 
-**What is your overall conclusion?**
+cv_accuracy <- sapply(models, function(m) max(m$results$Accuracy))
+cv_accuracy <- sort(cv_accuracy, decreasing = TRUE)
+cv_accuracy
+
+best_name <- "Logistic"
+```
+
+The highest mean CV accuracy identifies our candidate model under the chosen criterion. Small differences may not be meaningful; inspect the spread across folds. Logistic regression offers interpretable coefficients; SVM and RF can capture nonlinear boundaries, while KNN depends on local neighborhoods.
+
+### Final test evaluation
+
+```{r}
+evaluate_model <- function(model, data) {
+  pred <- predict(model, newdata = data)
+  prob <- predict(model, newdata = data, type = "prob")[, "Yes"]
+  cm <- confusionMatrix(pred, data$HeartDisease, positive = "Yes")
+  roc_obj <- roc(data$HeartDisease, prob, levels = c("No", "Yes"),
+                 direction = "<", quiet = TRUE)
+  c(Accuracy = unname(cm$overall["Accuracy"]),
+    Sensitivity = unname(cm$byClass["Sensitivity"]),
+    Specificity = unname(cm$byClass["Specificity"]),
+    AUC = as.numeric(auc(roc_obj)))
+}
+
+best_model <- models[[best_name]]
+evaluate_model(best_model, testData)
+
+# Descriptive comparison for teaching only: do not reselect the winner here.
+comparison <- c(models, list(Logistic_boruta = glm_model_boruta))
+test_results <- t(sapply(comparison, evaluate_model, data = testData))
+knitr::kable(test_results, digits = 3)
+```
+
+```{r}
+roc_curves <- lapply(comparison, function(m) {
+  roc(testData$HeartDisease, predict(m, testData, type = "prob")[, "Yes"],
+      levels = c("No", "Yes"), direction = "<", quiet = TRUE)
+})
+pROC::ggroc(roc_curves, legacy.axes = TRUE) +
+  geom_abline(slope = 1, intercept = 0, linetype = "dashed") +
+  theme_minimal() + labs(title = "ROC curves - Test dataset")
+```
+
+**QUESTION:** Which model had the highest CV accuracy? Does it also have the highest test AUC? Compare sensitivity and specificity. Would you prefer a simpler logistic model if its performance were similar? Explain why training accuracy alone is insufficient and why we should not change our model choice after inspecting the test results.
+
+AUC measures ranking discrimination across thresholds; accuracy, sensitivity and specificity depend on the classification threshold. A model with higher AUC need not have higher accuracy. Differences between CV and test performance can arise from sampling variation or overfitting; no algorithm is guaranteed to outperform the others.
