@@ -10,6 +10,7 @@ project:
     - Day3_IRB25_part0.qmd
     - Introduction_to_stats_NEW.qmd
     - Introduction_to_ML_NEW.qmd
+    - Projects/project_santa/hackathon_santa.qmd
   output-dir: docs
 website:
   title: "IRB workshop"
@@ -42,6 +43,10 @@ website:
         menu:
           - text: Machine learning
             href: Introduction_to_ML_NEW.qmd
+      - text: Hackathon
+        menu:
+          - text: "Santa's cookie crisis"
+            href: Projects/project_santa/hackathon_santa.qmd
   page-footer:
     background: light
     left: "Copyright 2025"

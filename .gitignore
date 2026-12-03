@@ -9,3 +9,10 @@ Day2_IRB25_part1.qmd
 /.quarto/
 
 **/*.quarto_ipynb
+
+# Instructor solutions of the Santa hackathon (not for participants)
+Projects/project_santa/solutions/
+Projects/project_santa/submissions/
+# Cleaning script + run log can regenerate the hidden test labels (seed) - keep private
+Projects/project_santa/clean_nhanes_santa.R
+Projects/project_santa/RUN_LOG.md
